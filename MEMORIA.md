@@ -48,8 +48,15 @@ O painel tem duas "fontes" com a mesma interface (`ler()`, `versao()`, `gravar(j
   lê/grava pela Drive API v3 (`files/{id}?alt=media` e `upload ... uploadType=media`). Token dura ~1 h (botão "Entrar no Google de novo"). Confere a cada 15 s.
   Guardado no `localStorage`: `modo`, `driveArquivo`, `gToken`, `gJaAutorizou`, `gEmail` (conta usada, vira `hint` no login para não pedir a conta de novo), `jaAbriu`, `zoom`.
 
-**Proteção contra sobrescrita:** antes de gravar, compara a versão atual do arquivo (`lastModified` ou `version` do Drive) com a última conhecida;
-se mudou fora do painel, recarrega e avisa em vez de gravar por cima. Gravações vão numa fila (`salvar()`), uma por vez.
+### Salva no aparelho primeiro, envia depois (desde 1.10.0)
+
+- `salvar()` grava na hora a **cópia deste aparelho** (IndexedDB `painel-oficina` › `kv` › `copia`) e agenda `sincronizar()`. Sem login ou sem internet nada se perde: a faixa amarela (`#aviso`) mostra quantas alterações faltam enviar.
+- Ao abrir a página, a cópia aparece direto, **sem esperar login**; a tela "Abrir os dados" só aparece na primeira vez ou em Config › "Trocar o arquivo de dados…".
+- `copia` = `{dados, base, versao, arq, rev, quando}`. `base` é o arquivo como estava na última sincronização; a diferença entre `base` e `dados` é o que falta enviar (`faltaEnviar()`).
+- **Nunca grava por cima:** se a versão do arquivo mudou (`lastModified` ou `version` do Drive), lê e **junta** (`juntar(base, minha, outra)`), lançamento por lançamento. Os dois lados mudaram o mesmo lançamento: vale este aparelho e aparece um aviso. Um apagou e o outro editou: fica o editado.
+- Duas abas abertas: cada gravação junta o que a outra fez (`absorver`, contador `rev`, `BroadcastChannel`) e só uma sincroniza por vez (`navigator.locks`).
+- Campo novo no `dados.json`: listas com `id` entram em `LISTAS` e objetos por chave em `MAPAS`; o resto é comparado inteiro.
+- A cópia contém tudo do `dados.json` (inclusive a chave da Gemini). "Limpar dados do site" no navegador apaga a cópia: só fazer isso sem nada para enviar.
 
 ## Formato do `dados.json`
 
@@ -57,7 +64,7 @@ se mudou fora do painel, recarrega e avisa em vez de gravar por cima. Gravaçõe
 {
   "versao": 1,                       // formato do arquivo (não é a versão do painel)
   "atualizado": "2026-11-02T10:00:00",
-  "proximoId": 1352,                 // ids: "v123" vendas, "d123" despesas, "p123" pendências
+  "proximoId": 1352,                 // legado (até 1.9.7: ids "v123", "d123"); desde 1.10.0 o id é "v"/"d" + hora + aleatório, para dois aparelhos sem internet não repetirem
   "taxas": { "Dinheiro": 0, "Pix": 0, "Débito": 0.0137, "Crédito 1x": 0.0315, "...": 0, "Crédito 10x": 0.1106 },
   "margemPadrao": 10,                // opcional; % de margem em peças sugerida (padrão 10)
   "vendas": [ { "id", "data": "AAAA-MM-DD", "cliente", "pecas", "descPecas", "servico", "cobrado", "metodo", "taxa", "lucro", "obs" } ],
@@ -105,6 +112,7 @@ Despesas · Clientes (ranking, sumidos, histórico) · Dízimo · Resumo · Conf
 
 Copiar `painel.html` + `dados.json` para uma pasta temporária, servir com `python -m http.server 8765` e, no console da página:
 `D = await fetch('dados.json').then(r=>r.json()); iniciar();` — sem "fonte", nada é gravado.
+Para testar a sincronização, usar dados inventados e trocar o `fetch` da página por um Google Drive de mentira (testar: sem login, sem internet, outro aparelho alterando, duas abas).
 `http://localhost:8765` está autorizado no cliente OAuth para testes. Conferir sintaxe extraindo o último `<script>` e rodando `node --check`.
 
 ## Versões
@@ -136,3 +144,4 @@ Copiar `painel.html` + `dados.json` para uma pasta temporária, servir com `pyth
 | 1.9.5 | 2026-11-05 | Vendas: no lugar da conta do lucro fica só "ⓘ Como o lucro é calculado"; ao tocar abre a explicação, com a conta da venda atual no topo |
 | 1.9.6 | 2026-11-05 | Vendas: mais espaço entre pagamento, "Como o lucro é calculado" e Salvar/Limpar |
 | 1.9.7 | 2026-11-05 | "🎤 Falar venda" discreto ao lado do título; o campo de texto e o Preencher só aparecem depois de tocar nele e somem ao salvar ou limpar |
+| 1.10.0 | 2026-12-16 | Salva primeiro no aparelho e envia ao Google Drive depois: abre e lança sem login ou sem internet, mostra quantas alterações faltam enviar e junta com o que foi feito em outro aparelho em vez de pedir para refazer. Config: "Trocar o arquivo de dados…". Backup do anterior: `Mecanica/Backup painel/painel-1.9.7.html` |

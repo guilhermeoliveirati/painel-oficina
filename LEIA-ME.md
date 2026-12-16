@@ -9,6 +9,11 @@ Os dados ficam no arquivo `dados.json` (Google Drive › Mecanica › Painel), q
 - **Tablet/celular:** abrir o endereço do GitHub Pages, tocar em "Abrir pelo Google Drive", entrar com a conta Google
   e escolher o `dados.json` na primeira vez. Depois, no menu do Chrome, "Adicionar à tela inicial".
 
+## Sem login ou sem internet
+
+Tudo que você lança é salvo na hora no aparelho e enviado ao Google Drive depois. Se aparecer a faixa amarela,
+toque em "Entrar no Google" para enviar o que falta. Não limpe os dados do navegador enquanto houver algo para enviar.
+
 ## Configuração do Google (feita uma vez)
 
 O modo Google Drive precisa de três valores em `painel.html` (constante `GOOGLE`):

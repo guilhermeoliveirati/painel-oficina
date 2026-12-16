@@ -37,7 +37,7 @@ nav button .ico{margin-right:4px}
   nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:12px;font-size:.74rem}
   nav button .ico{font-size:1.45rem;line-height:1;margin:0}
   #status{position:fixed;top:8px;right:10px;background:rgba(29,35,48,.85);color:#e2e8f0;padding:3px 10px;border-radius:999px;font-size:.72rem;z-index:6}
-  #reconectar{position:fixed;top:40px;right:10px}
+  #aviso{margin-top:24px} /* abaixo da etiqueta de status */
   main{padding:16px 12px 96px!important}
   body #rodape{padding-bottom:100px} /* acima do menu de baixo */
   .kpis{grid-template-columns:1fr 1fr}
@@ -144,6 +144,10 @@ table tr:nth-child(even) td{background:#f8fafc}
 #vFiltros label.busca input{width:100%;box-sizing:border-box}
 #vFiltros>div{flex:none}
 .vcard .acts{display:flex;gap:6px;justify-content:flex-end}
+/* Aviso de "ainda não enviado": amarelo = está salvo no aparelho; vermelho = não conseguiu salvar nem no aparelho */
+#aviso{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fef3c7;color:#78350f;border:1px solid #fcd34d;border-radius:14px;padding:12px 14px;margin-bottom:16px}
+#aviso[hidden]{display:none}
+#aviso.grave{background:#fee2e2;color:#7f1d1d;border-color:#fca5a5}
 </style>
 </head>
 <body>
@@ -158,12 +162,11 @@ table tr:nth-child(even) td{background:#f8fafc}
     <button data-s="config"><span class="ico">⚙️</span><span class="txt">Config</span></button>
   </nav>
   <span id="status">sem dados</span>
-  <button class="btn sm" id="reconectar" style="display:none;background:#fbbf24;color:#1d2330">Entrar no Google de novo</button>
 </header>
 
 <div id="gate" class="card">
   <h2>Abrir os dados</h2>
-  <p class="orienta">Os dados ficam no arquivo <b>dados.json</b>, na pasta Meu Drive › Mecanica › Painel. Ele é salvo automaticamente a cada alteração, e o Google Drive faz o backup.</p>
+  <p class="orienta">Os dados ficam no arquivo <b>dados.json</b>, na pasta Meu Drive › Mecanica › Painel. Cada alteração é salva na hora neste aparelho e enviada para o arquivo.</p>
   <div class="row" style="justify-content:center">
     <button class="btn" id="btnReabrir" style="display:none">Continuar com dados.json</button>
     <button class="btn" id="btnAbrir">📁 Escolher dados.json deste computador…</button>
@@ -176,9 +179,11 @@ table tr:nth-child(even) td{background:#f8fafc}
     <p class="muted orienta">Use no tablet ou celular: entra com sua conta Google e escolhe o dados.json uma vez.</p>
   </div>
   <p class="muted" id="gateMsg"><span class="orienta">Use Chrome ou Edge. Só na primeira vez é preciso escolher o arquivo; depois o painel abre o mesmo dados.json sozinho.</span></p>
+  <button class="btn sec2" id="btnVoltar" style="display:none">Voltar ao painel</button>
 </div>
 
 <main id="app" style="display:none">
+<div id="aviso" role="status" hidden><span id="avisoTxt"></span><button class="btn sm" id="reconectar"></button></div>
 
 <!-- VISÃO GERAL -->
 <section class="sec on" id="s-geral">
@@ -352,6 +357,7 @@ table tr:nth-child(even) td{background:#f8fafc}
         <button class="btn sec2" id="xVendas">Exportar vendas (.csv)</button>
         <button class="btn sec2" id="xDesp">Exportar despesas (.csv)</button>
         <button class="btn sec2" id="xJson">Baixar cópia do dados.json</button>
+        <button class="btn sec2" id="xTrocar">Trocar o arquivo de dados…</button>
       </div>
       <p class="muted">O CSV abre direto no Excel.</p>
     </div>
@@ -381,16 +387,17 @@ const hoje=()=>new Date().toLocaleDateString("sv-SE");
 const fmtData=d=>d?d.split("-").reverse().join("/"):"";
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.9.7";
+const VERSAO="1.10.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
 
 /* ---------- onde ficam os dados ----------
-   Duas fontes com a mesma interface (ler / versao / gravar):
+   Tudo é salvo primeiro neste aparelho (ver "cópia deste aparelho") e depois enviado para a fonte.
+   Duas fontes com a mesma interface (pronta / conectar / ler / versao / gravar):
    - local: arquivo dados.json do computador (Chrome/Edge no PC, pasta do Google Drive sincronizada)
    - drive: o mesmo dados.json lido e gravado pela API do Google Drive (tablet, celular ou qualquer navegador)
-   "versao" muda sempre que o arquivo muda; serve para não gravar por cima de alteração feita em outro lugar. */
+   "versao" muda sempre que o arquivo muda; serve para saber quando juntar com o que foi feito em outro lugar. */
 // Preencher com os dados do Google Cloud (ver LEIA-ME.md). O ID do cliente e a chave não são segredos.
 const GOOGLE={
   clientId:"360236553841-i9c5vc2616hncno9grg13uvh97mc2iu9.apps.googleusercontent.com",
@@ -405,13 +412,16 @@ const IDB={db:null,
   async set(k,v){try{await this.open();this.db.transaction("kv","readwrite").objectStore("kv").put(v,k)}catch{}}
 };
 function fonteLocal(h){return{tipo:"local",nome:h.name,intervalo:5000,
+  async pronta(){return await h.queryPermission({mode:"readwrite"})==="granted"},
+  async conectar(){if(await h.requestPermission({mode:"readwrite"})!=="granted")throw new Error("permissão negada")},
   async versao(){return String((await h.getFile()).lastModified)},
   async ler(){const f=await h.getFile();return{dados:JSON.parse(await f.text()),versao:String(f.lastModified)}},
   async gravar(json){const w=await h.createWritable();await w.write(json);await w.close();return this.versao()}}}
 
 /* --- Google: login (token) e seletor de arquivos --- */
 class ErroLogin extends Error{}
-const carregarScript=src=>new Promise((ok,err)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>err(new Error("sem internet ("+src+")"));document.head.appendChild(s)});
+class ErroRede extends Error{}
+const carregarScript=src=>new Promise((ok,err)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>{s.remove();err(new ErroRede("sem internet"))};document.head.appendChild(s)});
 let gToken=LS.get("gToken");
 const tokenValido=()=>gToken&&Date.now()<gToken.exp-60000;
 async function loginGoogle(){ // precisa vir de um toque/clique (abre a janela do Google)
@@ -429,12 +439,16 @@ async function loginGoogle(){ // precisa vir de um toque/clique (abre a janela d
 }
 async function api(url,op={}){
   if(!tokenValido())throw new ErroLogin("sessão do Google expirada");
-  const r=await fetch(url,{...op,headers:{...(op.headers||{}),Authorization:"Bearer "+gToken.t}});
+  let r;
+  try{r=await fetch(url,{signal:AbortSignal.timeout?.(30000),...op,headers:{...(op.headers||{}),Authorization:"Bearer "+gToken.t}})}
+  catch{throw new ErroRede("sem internet")}
   if(r.status===401){gToken=null;LS.set("gToken",null);throw new ErroLogin("sessão do Google expirada")}
   if(!r.ok)throw new Error("Google Drive respondeu "+r.status+": "+(await r.text()).slice(0,200));
   return r;
 }
 function fonteDrive(id,nome){const U="https://www.googleapis.com/drive/v3/files/"+id;return{tipo:"drive",nome,id,intervalo:15000,
+  async pronta(){return!!tokenValido()},
+  conectar:()=>loginGoogle(),
   async versao(){return(await (await api(U+"?fields=version")).json()).version},
   async ler(){const v=await this.versao();const dados=await (await api(U+"?alt=media")).json();return{dados,versao:v}},
   async gravar(json){const r=await api("https://www.googleapis.com/upload/drive/v3/files/"+id+"?uploadType=media&fields=version",
@@ -452,19 +466,135 @@ async function escolherNoDrive(){
 }
 
 /* --- abrir --- */
-let versaoConhecida=null;
-async function abrirFonte(f){
-  const r=await f.ler();fonte=f;D=r.dados;versaoConhecida=r.versao;LS.set("jaAbriu",true);iniciar();
+/* --- cópia deste aparelho ---
+   Guardada no IndexedDB do navegador ("copia"):
+     dados  = o que está na tela (JSON)
+     base   = como o arquivo estava na última sincronização (JSON). A diferença entre base e dados é o que falta enviar.
+     versao = versão do arquivo quando a base foi lida/gravada
+     arq    = de qual arquivo é {tipo,id,nome};  rev = contador, para duas abas abertas não se atropelarem */
+let base=null, versaoConhecida=null, arqAtual=null;
+let rev=null, ultima=null;          // última cópia que esta aba gravou ou leu
+let copiaOk=true, gravando=0, filaCopia=Promise.resolve(), comTrava=false;
+
+async function lerCopia(){await IDB.open();return new Promise((ok,err)=>{const r=IDB.db.transaction("kv").objectStore("kv").get("copia");r.onsuccess=()=>ok(r.result||null);r.onerror=()=>err(r.error)})}
+// Lê e grava na mesma transação: nenhuma outra aba consegue gravar no meio.
+async function trocarCopia(mudar){
+  await IDB.open();
+  return new Promise((ok,err)=>{
+    const t=IDB.db.transaction("kv","readwrite",{durability:"strict"}),s=t.objectStore("kv"),r=s.get("copia");
+    r.onsuccess=()=>{try{s.put(mudar(r.result),"copia")}catch(e){err(e);t.abort()}};
+    t.oncomplete=()=>ok();t.onerror=t.onabort=()=>err(t.error||new Error("gravação cancelada"));
+  });
+}
+// Outra aba deste aparelho gravou depois desta: traz o que ela fez. Devolve true se mudou algo.
+function absorver(c){
+  if(!c||rev===null||c.rev===rev)return false;
+  D=juntar(JSON.parse(ultima),D,JSON.parse(c.dados)).dados;
+  if(!comTrava){base=c.base;versaoConhecida=c.versao} // quem está sincronizando já tem a base mais nova
+  rev=c.rev;ultima=c.dados;return true;
+}
+function guardar(){
+  return filaCopia=filaCopia.then(async()=>{
+    let mudou=false;
+    try{
+      await trocarCopia(c=>{mudou=absorver(c);rev=(c?.rev||0)+1;ultima=JSON.stringify(D);
+        return{dados:ultima,base,versao:versaoConhecida,arq:arqAtual,rev,quando:Date.now()}});
+      copiaOk=true;canal?.postMessage(arqAtual.id);
+    }catch(e){copiaOk=false;console.error("cópia neste aparelho:",e)}
+    if(mudou)render();
+  });
+}
+let canal=null;try{canal=new BroadcastChannel("painel-oficina")}catch{}
+if(canal)canal.onmessage=async e=>{
+  if(!fonte)return;
+  if(e.data!==arqAtual.id){location.reload();return} // a outra aba trocou de arquivo
+  try{if(absorver(await lerCopia()))render();mostrarSituacao()}catch{}
+};
+
+/* --- juntar alterações ---
+   Compara três versões: base (última sincronização), minha (este aparelho) e outra (arquivo no Drive).
+   Só um lado mudou: vale o que mudou. Os dois mudaram o mesmo lançamento: vale este aparelho, e a pessoa é avisada.
+   Um apagou e o outro editou: fica o editado. */
+const canon=x=>JSON.stringify(x,(k,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:1)):v);
+const LISTAS=["vendas","despesas"], MAPAS=["dizimos","taxas"], SEM_CONTAR=["atualizado","proximoId"];
+const porId=L=>new Map((L||[]).map(x=>[x.id,x]));
+function escolher(b,m,o){ // devolve [valor, houve conflito]
+  const cb=canon(b),cm=canon(m),co=canon(o);
+  if(cm===cb||cm===co)return[o,false];
+  if(co===cb)return[m,false];
+  return[m===undefined?o:m,true];
+}
+function juntar(b,m,o){
+  const r={},conflitos=[];
+  for(const k of new Set([...Object.keys(o),...Object.keys(m)])){
+    if(LISTAS.includes(k)){
+      const B=porId(b[k]),M=porId(m[k]),O=porId(o[k]);
+      r[k]=[];
+      for(const id of new Set([...O.keys(),...M.keys()])){
+        const [v,c]=escolher(B.get(id),M.get(id),O.get(id));
+        if(v)r[k].push(v);
+        if(c)conflitos.push(k==="vendas"?`venda de ${v.cliente} em ${fmtData(v.data)}`:`despesa ${v.descricao||v.categoria} em ${fmtData(v.data)}`);
+      }
+      if(k==="vendas")r[k].sort((x,y)=>x.data.localeCompare(y.data));
+    }else if(MAPAS.includes(k)){
+      const B=b[k]||{},M=m[k]||{},O=o[k]||{};r[k]={};
+      for(const i of new Set([...Object.keys(O),...Object.keys(M)])){
+        const [v,c]=escolher(B[i],M[i],O[i]);
+        if(v!==undefined)r[k][i]=v;
+        if(c)conflitos.push(k==="dizimos"?`dízimo de ${i.split("-").reverse().join("/")}`:`taxa de ${i}`);
+      }
+    }else if(SEM_CONTAR.includes(k))r[k]=[m[k],o[k]].filter(x=>x!=null).sort((x,y)=>x<y?1:-1)[0];
+    else{const [v]=escolher(b[k],m[k],o[k]);if(v!==undefined)r[k]=v}
+  }
+  return{dados:r,conflitos};
+}
+// Quantas alterações existem entre a base e os dados (= quantas faltam enviar).
+function contar(b,d){
+  let n=0;const dif=(x,y)=>{if(canon(x)!==canon(y))n++};
+  for(const k of new Set([...Object.keys(b),...Object.keys(d)])){
+    if(LISTAS.includes(k)){const B=porId(b[k]),M=porId(d[k]);for(const id of new Set([...B.keys(),...M.keys()]))dif(B.get(id),M.get(id))}
+    else if(MAPAS.includes(k)){const B=b[k]||{},M=d[k]||{};for(const i of new Set([...Object.keys(B),...Object.keys(M)]))dif(B[i],M[i])}
+    else if(!SEM_CONTAR.includes(k))dif(b[k],d[k]);
+  }
+  return n;
+}
+let baseLida={txt:null,obj:null};
+const baseObj=()=>{if(baseLida.txt!==base)baseLida={txt:base,obj:JSON.parse(base)};return baseLida.obj};
+const faltaEnviar=()=>base&&D?contar(baseObj(),D):0;
+function conferirFormato(d){if(!d||!Array.isArray(d.vendas)||!Array.isArray(d.despesas)||!d.taxas)throw new Error("este arquivo não é o dados.json do painel");return d}
+
+/* --- abrir --- */
+async function abrirFonte(f,arq){
+  const r=await f.ler();conferirFormato(r.dados);
+  const antes=fonte;fonte=null;if(rodando)await rodando; // não trocar de arquivo no meio de um envio
+  await filaCopia;
+  const c=await lerCopia().catch(()=>null);
+  const n=c?contar(JSON.parse(c.base),JSON.parse(c.dados)):0;
+  if(n&&c.arq.id!==arq.id&&!confirm(`Este aparelho tem ${n} alteraç${n>1?"ões":"ão"} que ainda não ${n>1?"foram enviadas":"foi enviada"} para o arquivo anterior.\n\nOK = juntar ao arquivo que você escolheu agora.\nCancelar = continuar com o arquivo anterior.`)){
+    fonte=antes;throw Object.assign(new Error("cancelado"),{name:"AbortError"});
+  }
+  base=JSON.stringify(r.dados);versaoConhecida=r.versao;
+  D=r.dados;
+  if(n){const j=juntar(JSON.parse(c.base),JSON.parse(c.dados),r.dados);D=j.dados;avisarConflitos(j.conflitos)}
+  rev=c?.rev??0;ultima=c?.dados??base;
+  fonte=f;arqAtual=arq;situacao="ok";
+  LS.set("jaAbriu",true);LS.set("modo",f.tipo);
+  navigator.storage?.persist?.().catch(()=>{}); // pede ao navegador para não apagar a cópia se faltar espaço
+  iniciar();await guardar();mostrarSituacao();sincronizar();
 }
 async function abrirLocal(h){
   if(await h.queryPermission({mode:"readwrite"})!=="granted" && await h.requestPermission({mode:"readwrite"})!=="granted") throw new Error("Permissão negada");
-  await IDB.set("handle",h);LS.set("modo","local");await abrirFonte(fonteLocal(h));
+  const velho=await IDB.get("handle"), c=await lerCopia().catch(()=>null);
+  const mesmo=c?.arq.tipo==="local"&&velho&&await velho.isSameEntry(h).catch(()=>false);
+  await abrirFonte(fonteLocal(h),{tipo:"local",id:mesmo?c.arq.id:"local-"+Date.now(),nome:h.name});
+  await IDB.set("handle",h);
 }
 async function abrirDrive(escolherOutro){
   if(!tokenValido())await loginGoogle();
   let arq=LS.get("driveArquivo");
-  if(!arq||escolherOutro){const d=await escolherNoDrive();arq={id:d.id,nome:d.name};LS.set("driveArquivo",arq)}
-  LS.set("modo","drive");await abrirFonte(fonteDrive(arq.id,arq.nome));
+  if(!arq||escolherOutro){const d=await escolherNoDrive();arq={id:d.id,nome:d.name}}
+  await abrirFonte(fonteDrive(arq.id,arq.nome),{tipo:"drive",id:arq.id,nome:arq.nome});
+  LS.set("driveArquivo",arq);
 }
 const erroGate=e=>{if(e.name!=="AbortError")$("#gateMsg").textContent="Erro: "+e.message};
 $("#btnAbrir").onclick=async()=>{
@@ -477,16 +607,29 @@ $("#btnAbrir").onclick=async()=>{
 };
 $("#btnDrive").onclick=()=>abrirDrive(false).catch(erroGate);
 $("#btnDriveOutro").onclick=()=>abrirDrive(true).catch(erroGate);
-// Ao abrir/atualizar a página: reabre sozinho a última fonte usada.
-// Quando o navegador ou o Google pedem confirmação, basta um toque em qualquer lugar.
+// Trocar de arquivo com o painel já aberto (Config).
+$("#xTrocar").onclick=()=>{$("#app").style.display="none";$("#gate").style.display="";$("#btnVoltar").style.display="";$("#gateMsg").textContent="";
+  if(LS.get("driveArquivo"))$("#btnDriveOutro").style.display="";scrollTo(0,0)};
+$("#btnVoltar").onclick=()=>{$("#gate").style.display="none";$("#app").style.display="";render()};
+// Ao abrir/atualizar a página: mostra na hora a cópia deste aparelho, mesmo sem login e sem internet, e sincroniza depois.
+// Sem cópia (primeira vez), reabre a última fonte usada; se o navegador ou o Google pedirem confirmação, basta um toque.
 (async()=>{
   if(!window.showOpenFilePicker)$("#btnAbrir").style.display="none";
   if(driveConfigurado())$("#boxDrive").style.display="";
   else if(!window.showOpenFilePicker)$("#gateMsg").textContent="Neste aparelho o painel usa o Google Drive, que ainda não foi configurado (ver LEIA-ME.md).";
   if(LS.get("driveArquivo"))$("#btnDriveOutro").style.display="";
+  const c=await lerCopia().catch(()=>null);
+  if(c){
+    const hc=c.arq.tipo==="local"?await IDB.get("handle"):null;
+    const f=c.arq.tipo==="drive"?(driveConfigurado()?fonteDrive(c.arq.id,c.arq.nome):null):hc?fonteLocal(hc):null;
+    if(f){
+      D=JSON.parse(c.dados);base=c.base;versaoConhecida=c.versao;rev=c.rev;ultima=c.dados;arqAtual=c.arq;fonte=f;
+      iniciar();sincronizar();return;
+    }
+  }
   if(LS.get("modo")==="drive"&&driveConfigurado()&&LS.get("driveArquivo")){
     const arq=LS.get("driveArquivo");
-    if(tokenValido()){try{await abrirFonte(fonteDrive(arq.id,arq.nome));return}catch(e){erroGate(e)}}
+    if(tokenValido()){try{await abrirDrive(false);return}catch(e){erroGate(e)}}
     $("#gateMsg").innerHTML=`Toque em qualquer lugar para abrir <b>${esc(arq.nome)}</b> do Google Drive.`;
     const abrir=e=>{if(e.target.closest("button"))return;document.removeEventListener("click",abrir);abrirDrive(false).catch(err=>{erroGate(err);document.addEventListener("click",abrir)})};
     document.addEventListener("click",abrir);return;
@@ -501,50 +644,96 @@ $("#btnDriveOutro").onclick=()=>abrirDrive(true).catch(erroGate);
 })();
 
 /* --- gravar --- */
-// Cada alteração é gravada na hora, uma de cada vez, na ordem.
-let fila=Promise.resolve(), pendentes=0, geracao=0;
+// Cada alteração é salva na hora neste aparelho; o envio para o arquivo vem logo depois e, se falhar, é tentado de novo sozinho.
 function salvar(){
   D.atualizado=new Date().toISOString().slice(0,19);
   _M=null;
   if(!fonte){status("alterações NÃO salvas: baixe uma cópia em Config",true);return}
-  pendentes++;status("salvando…");
-  const json=JSON.stringify(D,null,1), g=geracao;
-  fila=fila.then(async()=>{
-    try{
-      if(g!==geracao)return; // alteração feita sobre uma versão que já foi descartada
-      // nunca gravar por cima de uma versão mais nova feita em outro lugar
-      if(await fonte.versao()!==versaoConhecida){
-        geracao++;const r=await fonte.ler();D=r.dados;D.dizimos??={};versaoConhecida=r.versao;render();
-        status("o arquivo tinha sido alterado em outro lugar: recarregado",true);
-        alert("O dados.json foi alterado em outro lugar (outro aparelho ou outra aba).\nO painel carregou a versão mais nova. Refaça a última alteração.");
-        return;
-      }
-      versaoConhecida=await fonte.gravar(json);
-      $("#reconectar").style.display="none";
-      if(pendentes===1)status("salvo às "+new Date().toLocaleTimeString("pt-BR").slice(0,5))}
-    catch(e){
-      if(e instanceof ErroLogin){status("NÃO salvo: entre de novo no Google",true);$("#reconectar").style.display=""}
-      else{status("ERRO ao salvar: "+e.message,true);alert("Não foi possível salvar no dados.json: "+e.message)}}
-    finally{pendentes--}
-  });
+  gravando++;
+  guardar().finally(()=>{gravando--;mostrarSituacao()});
+  clearTimeout(salvar.t);salvar.t=setTimeout(sincronizar,600); // junta várias teclas/alterações seguidas em um envio só
 }
-// Sessão do Google expirou (dura ~1 hora): um toque renova e grava o que ficou pendente.
-$("#reconectar").onclick=async()=>{try{await loginGoogle();salvar()}catch(e){status("Erro: "+e.message,true)}};
-addEventListener("beforeunload",e=>{if(pendentes>0){e.preventDefault();e.returnValue=""}});
-// Se o dados.json for alterado em outro lugar, recarrega sozinho (ao voltar para a página e de tempos em tempos).
-async function conferirArquivo(){
-  if(!fonte||pendentes>0||(fonte.tipo==="drive"&&!tokenValido()))return;
-  try{if(await fonte.versao()!==versaoConhecida){const r=await fonte.ler();D=r.dados;D.dizimos??={};versaoConhecida=r.versao;render();status("atualizado com a versão mais nova do arquivo")}}
-  catch{}
+/* --- sincronizar ---
+   1) se o arquivo mudou em outro lugar, lê e junta com o que está aqui; 2) se falta enviar algo, grava no arquivo. */
+let rodando=null, deNovo=false, situacao="ok", erroSinc="";
+function sincronizar(){
+  if(rodando){deNovo=true;return rodando}
+  return rodando=(async()=>{do{deNovo=false;await umPorVez(sincronizarUmaVez)}while(deNovo)})()
+    .catch(e=>{situacao="erro";erroSinc=e.message}).finally(()=>{rodando=null;mostrarSituacao()});
 }
-addEventListener("focus",conferirArquivo);
+// Só uma aba por vez sincroniza.
+async function umPorVez(f){
+  let rodou=false;
+  try{return await navigator.locks.request("painel-oficina-sinc",()=>{rodou=true;return f()})}
+  catch(e){if(rodou)throw e;return f()}
+}
+async function sincronizarUmaVez(){
+  const f=fonte;if(!f)return;
+  try{
+    if(!await f.pronta())throw new ErroLogin();
+    await filaCopia;
+    if(absorver(await lerCopia().catch(()=>null)))render();
+    comTrava=true;
+    const v=await f.versao();
+    if(v!==versaoConhecida){
+      const r=await f.ler();conferirFormato(r.dados);
+      const antes=canon(D), j=juntar(baseObj(),D,r.dados);
+      D=j.dados;base=JSON.stringify(r.dados);versaoConhecida=r.versao;
+      await guardar();
+      if(canon(D)!==antes)render();
+      avisarConflitos(j.conflitos);
+    }
+    if(faltaEnviar()){
+      status("enviando…");
+      const enviado=JSON.stringify(D), nova=await f.gravar(JSON.stringify(D,null,1));
+      base=enviado;versaoConhecida=nova;
+      await guardar();
+      situacao="ok";sincronizar.hora=new Date().toLocaleTimeString("pt-BR").slice(0,5);
+    }
+    situacao="ok";
+  }catch(e){
+    situacao=e instanceof ErroLogin||e.name==="NotAllowedError"?"login":e instanceof ErroRede?"rede":"erro";
+    erroSinc=e.message;
+  }finally{comTrava=false}
+}
+function avisarConflitos(L){
+  if(!L.length)return;
+  setTimeout(()=>alert("Estes lançamentos foram alterados em dois lugares. Ficou valendo o que foi feito neste aparelho; confira:\n\n• "+L.slice(0,15).join("\n• ")+(L.length>15?`\n… e mais ${L.length-15}`:"")),50);
+}
+// Etiqueta de status + faixa de aviso no topo.
+function mostrarSituacao(){
+  if(!fonte)return;
+  const n=faltaEnviar(), drive=fonte.tipo==="drive", a=$("#aviso"), b=$("#reconectar");
+  const qtd=n===1?"1 alteração salva neste aparelho, esperando para ser enviada.":n?`${n} alterações salvas neste aparelho, esperando para serem enviadas.`:"";
+  let txt="",botao="";
+  if(!copiaOk&&n){txt="ATENÇÃO: não foi possível salvar neste aparelho. Não feche o painel até os dados serem enviados (ou baixe uma cópia em Config).";botao=situacao==="login"?(drive?"Entrar no Google":"Permitir acesso"):"Tentar agora"}
+  else if(situacao==="login"){txt=(drive?"Você não está conectado ao Google. ":"O navegador precisa de permissão para abrir o dados.json. ")+(qtd||"Pode lançar normalmente: fica salvo neste aparelho e é enviado quando você conectar.");botao=drive?"Entrar no Google":"Permitir acesso"}
+  else if(situacao==="rede"){txt="Sem internet. "+(qtd||"Pode lançar normalmente: fica salvo neste aparelho.")+" O envio é automático quando a internet voltar.";botao="Tentar agora"}
+  else if(situacao==="erro"){txt=`Não consegui sincronizar com o ${drive?"Google Drive":"dados.json"} (${erroSinc}). ${qtd} Vou continuar tentando.`;botao="Tentar agora"}
+  a.hidden=!txt;a.classList.toggle("grave",!copiaOk&&!!n);$("#avisoTxt").textContent=txt;b.textContent=botao;
+  const nome=drive?"☁ Drive":"📁 arquivo local";
+  if(!copiaOk&&n)status("NÃO salvo",true);
+  else if(n)status(`📱 ${n} para enviar`);
+  else if(situacao!=="ok")status("📱 só neste aparelho");
+  else status(nome+(sincronizar.hora?" · salvo às "+sincronizar.hora:""));
+}
+$("#reconectar").onclick=async()=>{
+  try{if(fonte&&!await fonte.pronta())await fonte.conectar();await sincronizar()}
+  catch(e){$("#avisoTxt").textContent="Não deu para conectar: "+e.message+". O que você lançou continua salvo neste aparelho."}};
+// Só segura o fechamento da página se a alteração ainda não está salva nem no aparelho.
+addEventListener("beforeunload",e=>{if(gravando>0||(!copiaOk&&faltaEnviar())){e.preventDefault();e.returnValue=""}});
+// Confere o arquivo e envia o que falta: ao voltar para a página, quando a internet volta e de tempos em tempos.
 let ultimaConferencia=0;
-setInterval(()=>{if(!document.hidden&&fonte&&Date.now()-ultimaConferencia>=fonte.intervalo){ultimaConferencia=Date.now();conferirArquivo()}},5000);
+function conferirArquivo(){if(fonte&&!rodando){ultimaConferencia=Date.now();sincronizar()}}
+addEventListener("focus",conferirArquivo);
+addEventListener("online",conferirArquivo);
+setInterval(()=>{if(!document.hidden&&fonte&&Date.now()-ultimaConferencia>=fonte.intervalo)conferirArquivo()},5000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)conferirArquivo()});
 // Mensagens de status: avisos normais ficam discretos depois de alguns segundos; erros continuam em destaque.
-function status(t,erro){const s=$("#status");s.textContent=t;s.style.color=erro?"#fca5a5":"";s.classList.remove("sutil");
+function status(t,erro){const s=$("#status");if(s.textContent===t&&!erro)return;s.textContent=t;s.style.color=erro?"#fca5a5":"";s.classList.remove("sutil");
   clearTimeout(status.t);if(!erro)status.t=setTimeout(()=>s.classList.add("sutil"),3000)}
-const novoId=p=>p+(D.proximoId++);
+// id único mesmo com dois aparelhos lançando sem internet (o contador proximoId, usado até a 1.9.7, repetiria números)
+const novoId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- navegação ---------- */
 $("#nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;
@@ -1067,8 +1256,8 @@ $("#xJson").onclick=()=>baixar("dados-"+hoje()+".json",JSON.stringify(D,null,1),
 
 /* ---------- início ---------- */
 function iniciar(){
-  $("#gate").style.display="none";$("#app").style.display="";
-  if(!fonte)status("aberto sem permissão de gravar",true);else status(fonte.tipo==="drive"?"☁ Drive":"📁 arquivo local");
+  $("#gate").style.display="none";$("#app").style.display="";$("#gateMsg").textContent="";
+  if(!fonte)status("aberto sem permissão de gravar",true);else mostrarSituacao();
   $("#selMetodo").innerHTML=Object.keys(D.taxas).map(k=>`<option>${esc(k)}</option>`).join("");
   $("#selCat").innerHTML=CATS.map(k=>`<option>${k}</option>`).join("");
   const mesAtual=hoje().slice(0,7);
