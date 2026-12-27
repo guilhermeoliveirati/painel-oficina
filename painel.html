@@ -4,177 +4,208 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel da Oficina</title>
-<meta name="theme-color" content="#1d2330">
+<meta name="theme-color" content="#f3f5f8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-192.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
+/* Visual 1.13.0. Tudo em rem: "Tamanho da letra" (Config) muda o font-size do html e a tela inteira acompanha.
+   Colunas usam auto-fit com mínimo em rem, para quebrar de linha em vez de espremer quando a letra é grande. */
 :root{
-  --bg:#f4f5f7;--card:#fff;--txt:#1d2330;--mut:#6b7280;--brd:#e3e6eb;
-  --acc:#2563eb;--acc2:#93b4f5;--ok:#15803d;--bad:#b91c1c;--warn:#b45309;
+  --bg:#f3f5f8;--card:#fff;--txt:#172033;--mut:#64748b;--brd:#e2e7ee;
+  --acc:#1d4ed8;--acs:#e8effe;--acc2:#93b4f5;--barra:#b9cbf3;
+  --ok:#15803d;--oks:#e7f6ec;--bad:#b91c1c;--bads:#fee2e2;--warn:#92400e;--warns:#fff4dc;--warnb:#f3d9a0;
 }
 *{box-sizing:border-box}
 html{font-size:14px}
-body{margin:0;background:var(--bg);color:var(--txt);font:1rem/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--txt);font:1.07rem/1.45 "Segoe UI",system-ui,Roboto,sans-serif;font-variant-numeric:tabular-nums}
 canvas{max-width:100%}
-header{position:sticky;top:0;z-index:5;background:#1d2330;color:#fff;padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-#status{font-size:0.786rem;color:#cbd5e1;margin-left:auto;transition:opacity .6s}
-#status.sutil{opacity:.45}
-nav{display:flex;gap:4px;flex-wrap:wrap}
-nav button{background:transparent;border:0;color:#cbd5e1;padding:8px 12px;border-radius:6px;cursor:pointer;font:inherit}
-nav button.on{background:#334155;color:#fff}
-/* Topo: no computador, uma linha só. Em telas estreitas (tablet/celular), o menu vai para baixo com ícones, como apps. */
-header{padding:8px 12px;gap:8px}
-nav button{white-space:nowrap}
-nav button .ico{margin-right:4px}
-#status{white-space:nowrap}
-@media (max-width:900px){
-  header{position:fixed;top:auto;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(7,1fr);
-    padding:6px 6px 8px;gap:2px;box-shadow:0 -4px 14px rgba(15,23,42,.18)}
-  nav{display:contents}
-  nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:12px;font-size:.74rem}
-  nav button .ico{font-size:1.45rem;line-height:1;margin:0}
-  #status{position:fixed;top:8px;right:10px;background:rgba(29,35,48,.85);color:#e2e8f0;padding:3px 10px;border-radius:999px;font-size:.72rem;z-index:6}
-  #aviso{margin-top:24px} /* abaixo da etiqueta de status */
-  main{padding:16px 12px 96px!important}
-  body #rodape{padding-bottom:100px} /* acima do menu de baixo */
-  .kpis{grid-template-columns:1fr 1fr}
-  #tVendas{display:none}
-  #s-vendas #vCards{display:grid}
-  #tDiz input[data-k="nome"]{width:100%;min-width:0;box-sizing:border-box}
-  #tDiz input[data-k="valor"]{width:110px!important}
-  #tDiz td,#tDiz th{padding:6px 4px}
-}
-main{max-width:1200px;margin:0 auto;padding:20px 16px}
-.sec{display:none}.sec.on{display:block}
-.card{background:var(--card);border:1px solid var(--brd);border-radius:10px;padding:16px;margin-bottom:16px}
-.card h2{font-size:1.071rem;margin:0 0 12px;font-weight:600}
-.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
-.kpi{background:var(--card);border:1px solid var(--brd);border-radius:10px;padding:12px 14px}
-.kpi .l{font-size:0.857rem;color:var(--mut)}.kpi .v{font-size:1.571rem;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
-.kpi .d{font-size:0.857rem;margin-top:2px}
+h1,h2,p{margin:0}
+[hidden]{display:none!important}
+svg.i{width:1.5rem;height:1.5rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.muted{color:var(--mut);font-size:.93rem}
 .up{color:var(--ok)}.down{color:var(--bad)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-@media (max-width:800px){.grid2{grid-template-columns:1fr}}
-.chart{position:relative;height:300px}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th,td{padding:6px 8px;border-bottom:1px solid var(--brd);text-align:left;white-space:nowrap}
-th{font-size:0.857rem;color:var(--mut);font-weight:600;position:sticky;top:0;background:var(--card)}
-td.n,th.n{text-align:right}
-.scroll{overflow:auto;max-height:520px}
-form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
-label{display:flex;flex-direction:column;font-size:0.857rem;color:var(--mut);gap:3px}
-input,select,textarea{font:inherit;padding:7px 8px;border:1px solid var(--brd);border-radius:6px;background:#fff;color:var(--txt)}
+a{color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* ---- menu: no topo no computador, embaixo no tablet/celular ---- */
+#nav{position:sticky;top:0;z-index:6;background:#fff;border-bottom:1px solid var(--brd);display:flex;justify-content:center;gap:.4rem;padding:.5rem 1rem}
+#nav button{display:flex;align-items:center;gap:.5rem;border:0;background:none;color:var(--mut);font:600 1rem "Segoe UI",system-ui,sans-serif;padding:.6rem 1.1rem;border-radius:1rem;cursor:pointer}
+#nav button.on{color:var(--acc);background:var(--acs)}
+/* ---- topo de cada tela ---- */
+#topo{max-width:1100px;margin:0 auto;padding:1.1rem 1.4rem .8rem;display:flex;align-items:center;flex-wrap:wrap;gap:.7rem .8rem}
+#topo h1{font-size:1.7rem;font-weight:700;letter-spacing:-.02em;flex:1 1 auto}
+#status{font-size:.93rem;font-weight:600;border-radius:99px;padding:.4rem .9rem;color:var(--mut);background:#e8ecf2;max-width:100%}
+#status.ok{color:var(--ok);background:var(--oks)}#status.pend{color:var(--warn);background:var(--warns)}#status.erro{color:var(--bad);background:var(--bads)}
+.ib{width:3rem;height:3rem;border-radius:.85rem;background:#fff;border:1px solid var(--brd);display:grid;place-items:center;color:var(--mut);cursor:pointer;padding:0}
+.ib.on{color:var(--acc);background:var(--acs);border-color:var(--acs)}
+#mesBox{display:flex;align-items:center;background:#fff;border:1px solid var(--brd);border-radius:.85rem;padding:.2rem}
+#mesBox button{width:2.6rem;height:2.6rem;border:0;background:none;color:var(--mut);cursor:pointer;display:grid;place-items:center;border-radius:.6rem}
+#mesBox .campo{position:relative;padding:0 .4rem;font-weight:650;white-space:nowrap;min-width:9.2rem;text-align:center}
+#mesBox input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;padding:0;border:0}
+#mesBox .campo:focus-within{outline:2px solid var(--acc);border-radius:.6rem}
+
+main{max-width:1100px;margin:0 auto;padding:0 1.4rem 2rem}
+.sec{display:none}.sec.on{display:grid;gap:1rem;grid-template-columns:minmax(0,1fr)}
+.card{background:var(--card);border:1px solid var(--brd);border-radius:1.15rem;padding:1.2rem 1.3rem;min-width:0}
+.card h2{font-size:1.2rem;font-weight:650}
+.row{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center}
+.entre{justify-content:space-between}
+.cresce{flex:1 1 0;min-width:0}
+/* flex: quando não cabem três, o último ocupa a linha toda em vez de deixar um buraco */
+.tres{display:flex;flex-wrap:wrap;gap:1rem}.tres>*{flex:1 1 12.5rem;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr));gap:1rem}
+.hero{font-size:3.1rem;font-weight:700;letter-spacing:-.03em;line-height:1.12;overflow-wrap:anywhere}
+.medio{font-size:1.6rem;font-weight:700;letter-spacing:-.01em}
+.b{font-weight:650}
+
+/* ---- botões e campos ---- */
+.btn{border:0;border-radius:.85rem;background:var(--acc);color:#fff;font:650 1.07rem "Segoe UI",system-ui,sans-serif;padding:.8rem 1.35rem;min-height:3.2rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.55rem;text-align:center}
+.btn.sec2{background:var(--acs);color:var(--acc)}
+.btn.neutro{background:#e8ecf2;color:#334155}
+.btn.sm{min-height:2.8rem;padding:.5rem .95rem;font-size:1rem}
+.btn.del{background:var(--bads);color:var(--bad)}
+.btn.claro{background:#fff;color:var(--warn);border:1px solid #e8c983}
+.link{border:0;background:none;color:var(--acc);font:600 .93rem "Segoe UI",system-ui,sans-serif;cursor:pointer;padding:.5rem .3rem}
+.acoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11.5rem),1fr));gap:.9rem}
+.botoes{display:flex;gap:.7rem;flex-wrap:nowrap}
+label{display:flex;flex-direction:column;font-size:.93rem;color:var(--mut);gap:.25rem;min-width:0}
+input,select,textarea{font:inherit;font-size:1.07rem;min-height:3.1rem;padding:.5rem .85rem;border:1.5px solid var(--brd);border-radius:.85rem;background:#fff;color:var(--txt);min-width:0;max-width:100%}
+input[type=checkbox]{min-height:0;width:1.3rem;height:1.3rem;accent-color:var(--acc)}
 input:focus,select:focus{outline:2px solid var(--acc2);border-color:var(--acc)}
-.btn{background:var(--acc);color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;font:inherit}
-.btn.sec2{background:#e5e7eb;color:var(--txt)}
-.btn.sm{padding:3px 8px;font-size:0.857rem}
-.btn.del{background:#fee2e2;color:var(--bad)}
-.calc{background:#f8fafc;border:1px dashed var(--brd);border-radius:8px;padding:10px;font-size:0.929rem}
-.calc b{font-variant-numeric:tabular-nums}
-.muted{color:var(--mut);font-size:0.857rem}
-#rodape{text-align:center;color:var(--mut);font-size:0.857rem;padding:18px 16px 24px}
-.voz{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px;margin-bottom:12px}
-.voz input{flex:1;min-width:200px}
-#vVoz.gravando{background:var(--bad);animation:pulsar 1s infinite}
+/* campo com o nome dentro da caixa */
+.fd{border:1.5px solid var(--brd);border-radius:.85rem;padding:.5rem .95rem .3rem;background:#fff;gap:0}
+.fd:focus-within{border-color:var(--acc);outline:2px solid var(--acc2)}
+.fd input,.fd select{border:0;outline:0;padding:0;min-height:2.3rem;border-radius:0;font-size:1.4rem;font-weight:650;width:100%;background:transparent}
+.fd input[type=date],.fd input[type=month],.fd select{font-size:1.15rem}
+.campos{display:flex;flex-wrap:wrap;gap:.85rem}.campos>*{flex:1 1 11rem;min-width:0}.campos.val>*{flex-basis:8rem}
+.campos.dois{display:grid;grid-template-columns:minmax(0,1fr) auto}
+.chips{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.6rem}
+.chip{border:1.5px solid var(--brd);background:#fff;border-radius:.85rem;min-height:3.2rem;padding:.4rem .2rem;font:600 1.05rem "Segoe UI",system-ui,sans-serif;color:#475569;cursor:pointer;min-width:0}
+.chip.on{background:var(--acs);border-color:var(--acc);color:var(--acc)}
+
+/* ---- avisos ---- */
+.alerta{background:var(--warns);border:1px solid var(--warnb);color:var(--warn);border-radius:1.15rem;padding:1rem 1.2rem;display:flex;align-items:center;gap:.9rem;flex-wrap:wrap}
+.alerta>div{flex:1 1 14rem}
+#aviso{margin-bottom:1rem}
+#aviso.grave{background:var(--bads);color:#7f1d1d;border-color:#fca5a5}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:1.4rem;z-index:20;background:#172033;color:#fff;border-radius:1rem;padding:.7rem 1.2rem;display:flex;align-items:center;gap:1rem;box-shadow:0 8px 28px rgba(15,23,42,.3);width:max-content;max-width:calc(100vw - 2rem)}
+#toast button{border:0;background:none;color:#a9c3ff;font:700 1.07rem "Segoe UI",system-ui,sans-serif;min-height:2.6rem;padding:0 .3rem;cursor:pointer}
+
+/* ---- listas ---- */
+.li{display:flex;align-items:center;gap:.9rem;padding:.8rem 0;border-top:1px solid var(--brd)}
+.lista>:first-child,.lista>:first-child>summary.li{border-top:0}
+.li .fim{text-align:right;margin-left:auto}
+button.li{width:100%;border-width:1px 0 0;border-style:solid;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+details.item>summary{cursor:pointer;list-style:none}details.item>summary::-webkit-details-marker{display:none}
+details.item[open]>.mais{padding:0 0 1rem 4rem}
+.mais .row{margin-top:.7rem}
+.dia{display:flex;justify-content:space-between;background:var(--bg);border-radius:.6rem;padding:.35rem .85rem;margin-top:.4rem;font-size:.93rem;font-weight:650;color:var(--mut)}
+.dia+details>summary.li{border-top:0}
+.av{width:3rem;height:3rem;border-radius:.85rem;background:#eef2f7;color:#475569;display:grid;place-items:center;font-weight:700;font-size:1rem;flex:none}
+.av.ck{background:var(--oks);color:var(--ok)}.av.pd{background:var(--warns);color:var(--warn)}
+.lucro{color:var(--ok)}.taxa{color:var(--bad)}
+
+/* ---- barras (faturamento e despesas por mês) ---- */
+.bars{display:flex;align-items:flex-end;height:11rem;gap:.5rem;border-bottom:1px solid #cbd5e1;margin-top:1.9rem}
+.bars button{flex:1;min-width:0;height:100%;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:flex-end;justify-content:center}
+.bars i{display:block;position:relative;width:100%;max-width:2.4rem;background:var(--barra);border-radius:4px 4px 0 0}
+.bars .on i{background:var(--acc)}
+.bars b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:650 .88rem "Segoe UI",system-ui,sans-serif;color:var(--txt);white-space:nowrap;padding-bottom:.15rem}
+.lb{display:flex;gap:.5rem;font-size:.88rem;color:var(--mut);padding-top:.35rem}.lb span{flex:1;min-width:0;text-align:center}
+
+/* ---- venda ---- */
+#fVenda{display:grid;gap:.85rem;margin-top:.9rem}
+.lucrobox{background:var(--oks);border-radius:1rem;padding:.9rem 1.1rem;display:flex;align-items:center;justify-content:space-between;gap:.8rem 1.2rem;flex-wrap:wrap}
+.lucrobox .v{font-size:2.1rem;font-weight:700;color:var(--ok);line-height:1.15}
+.lucrobox .botoes{flex:1 1 19rem}.lucrobox .botoes .btn{flex:1 1 auto}.lucrobox .botoes .btn:last-child{flex-grow:2}
+.lucrobox.neg{background:var(--bads)}.lucrobox.neg .v{color:var(--bad)}
+.voz{display:flex;gap:.7rem;flex-wrap:wrap;align-items:center;background:var(--acs);border-radius:1rem;padding:.9rem;margin-top:.9rem}
+.voz input{flex:1 1 14rem}
+#vVoz.gravando{background:var(--bad);color:#fff;animation:pulsar 1s infinite}
 @keyframes pulsar{50%{opacity:.6}}
-table.resumo td{font-size:1.071rem;padding:9px 8px}
-#tDiz input[data-k="nome"]{width:100%;min-width:0}
-table.resumo tr.sub td{color:var(--bad)}
-table.resumo tr.parcial td{background:#f8fafc;font-weight:600}
-table.resumo tr.final td{font-size:1.286rem;font-weight:700;border-top:2px solid var(--txt);border-bottom:0}
-.info{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--acc);background:#fff;color:var(--acc);font:italic 700 .929rem/1 Georgia,serif;cursor:pointer;padding:0}
-.info[aria-expanded="true"]{background:var(--acc);color:#fff}
-.infobox{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 12px;font-size:0.929rem}
-.heat td{text-align:right}
+@media (prefers-reduced-motion:reduce){#vVoz.gravando{animation:none}}
+.infobox{background:var(--acs);border-radius:1rem;padding:1rem 1.2rem;font-size:1rem}
+#vFiltros{display:flex;gap:.7rem;align-items:center;margin:.8rem 0 .5rem}
+#vFiltros input{flex:1 1 8rem;width:100%}
+#tVendasBox{display:block}#vCards{display:none}
+
+/* ---- fechamento ---- */
+.cl{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.55rem 0;font-size:1.15rem;min-height:3.4rem}
+.cl.t{border-top:1.5px solid var(--brd);font-weight:650}
+.cl .nome{border-color:transparent;background:transparent;padding-left:0;flex:1 1 auto;width:8rem;font-size:1.15rem}
+.cl .nome:hover,.cl .nome:focus{border-color:var(--brd);padding-left:.85rem}
+.cl .valor{width:9.5rem;text-align:right;font-weight:650}
+.cl label{flex-direction:row;align-items:center;gap:.45rem}
+#dizCard{border:1.5px solid var(--acc)}
+#dizCard.dado{border-color:#86c99c}
+
+/* ---- tabelas ---- */
+.scroll{overflow:auto;max-height:36rem;margin-top:.7rem}
+table{width:100%;border-collapse:collapse}
+th,td{padding:.55rem .6rem;border-bottom:1px solid var(--brd);text-align:left;white-space:nowrap}
+th{font-size:.86rem;color:var(--mut);font-weight:650;position:sticky;top:0;background:var(--card)}
+td.n,th.n,.heat td{text-align:right}
+details.bloco>summary{cursor:pointer;font-size:1.2rem;font-weight:650;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:1rem}
+details.bloco>summary::-webkit-details-marker{display:none}
+details.bloco>summary::after{content:"";width:.6rem;height:.6rem;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);margin-right:.4rem;flex:none}
+details.bloco[open]>summary::after{transform:rotate(-135deg)}
+.chart{position:relative;height:300px;margin-top:.8rem}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.8rem;margin:1rem 0}
+.kpi{background:var(--bg);border-radius:.9rem;padding:.85rem 1rem}
+.kpi .l{font-size:.93rem;color:var(--mut)}.kpi .v{font-size:1.45rem;font-weight:700}.kpi .d{font-size:.88rem}
+#analise h2{margin-top:1.6rem}
+
 #gate{max-width:560px;margin:60px auto;text-align:center}
-#gate p{color:var(--mut)}
-.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:0.857rem;background:#e5e7eb}
-.tag.aberto{background:#fee2e2;color:var(--bad)}.tag.ok{background:#dcfce7;color:var(--ok)}
-/* Visual (1.9.0): cartões com sombra, campos maiores para o toque, destaques coloridos */
-:root{--bg:#eef2f6;--brd:#e2e8f0}
-.card,.kpi{border:0;border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.06),0 6px 16px rgba(15,23,42,.06)}
-.card{padding:18px}
-.card h2{font-size:1.12rem;display:flex;align-items:center;gap:8px}
-input,select{min-height:44px;border-radius:10px;padding:8px 12px;font-size:1rem;border-color:#d7dee8}
-label{font-size:.82rem;font-weight:600;color:#475569}
-.btn{border-radius:10px;padding:11px 18px;font-weight:600}
-.btn.sm{padding:6px 10px;border-radius:8px;font-weight:500}
-.kpi{padding:14px 16px 14px 20px;position:relative;overflow:hidden}
-.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--acc)}
-.kpi:nth-child(2)::before,.kpi:nth-child(4)::before{background:#16a34a}
-.kpi:nth-child(3)::before,.kpi:nth-child(7)::before{background:#dc2626}
-.kpi .l{font-weight:600;text-transform:uppercase;letter-spacing:.03em;font-size:.7rem}
-.kpi .v{font-size:1.65rem}
-.calc{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:12px}
-th{text-transform:uppercase;font-size:.7rem;letter-spacing:.04em}
-table tr:nth-child(even) td{background:#f8fafc}
-.voz{background:linear-gradient(135deg,#eff6ff,#ecfdf5);border:1px solid #bfdbfe;border-radius:14px;padding:12px}
-/* Falar venda discreto ao lado do título; o campo de texto e o Preencher só aparecem depois de tocar nele */
-.vtopo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
-.vtopo h2{margin:0}
-#vVoz{border-radius:999px;padding:6px 14px;background:#eff6ff;color:var(--acc);border:1px solid #bfdbfe;font-weight:600}
-#vVoz.gravando{background:var(--bad);color:#fff;border-color:var(--bad)}
-.voz[hidden]{display:none!important}
-/* forma de pagamento em botões */
-.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.chips .rot{flex-basis:100%;font-size:.82rem;font-weight:600;color:#475569}
-.chip{border:1.5px solid #d7dee8;background:#fff;border-radius:999px;padding:9px 16px;font:inherit;font-weight:600;color:#334155;cursor:pointer}
-.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
-.chips select{min-height:40px;width:auto}
-/* vendas do mês em cartões (aparecem no lugar da tabela no tablet) */
-#vCards{display:none;gap:10px}
-.vcard{background:#fff;border:1px solid var(--brd);border-radius:14px;padding:12px 14px;display:grid;gap:4px}
-.vcard .l1,.vcard .l2{display:flex;justify-content:space-between;align-items:center}
-.vcard .l1 b{font-size:1.05rem}
-.vcard .big{font-size:1.3rem;font-weight:700}
-.vcard .l3{color:var(--mut);font-size:.82rem}
-.vcard .lucro{color:#16a34a;font-weight:700}
-.vcard .taxa{color:#dc2626;font-weight:600}
-/* Respiro entre pagamento, "Como o lucro é calculado" e os botões Salvar/Limpar */
-#vChips{margin-bottom:6px}
-#vInfoLinha{padding:10px 0 8px;border-top:1px solid var(--brd)}
-#fVenda>.row:last-child{margin-top:10px}
-/* Mês, Buscar e Exportar sempre na mesma linha */
-#vFiltros{flex-wrap:nowrap}
-#vFiltros label{flex:none}
-#vFiltros label.busca{flex:1;min-width:0}
-#vFiltros label.busca input{width:100%;box-sizing:border-box}
-#vFiltros>div{flex:none}
-.vcard .acts{display:flex;gap:6px;justify-content:flex-end}
-/* Aviso de "ainda não enviado": amarelo = está salvo no aparelho; vermelho = não conseguiu salvar nem no aparelho */
-#aviso{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fef3c7;color:#78350f;border:1px solid #fcd34d;border-radius:14px;padding:12px 14px;margin-bottom:16px}
-#aviso[hidden]{display:none}
-#aviso.grave{background:#fee2e2;color:#7f1d1d;border-color:#fca5a5}
+#gate p{color:var(--mut);margin:.8rem 0}
+#rodape{text-align:center;color:var(--mut);font-size:.88rem;padding:.5rem 1rem 1.6rem}
+
+@media (max-width:900px){
+  #nav{position:fixed;top:auto;bottom:0;left:0;right:0;border:0;border-top:1px solid var(--brd);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.2rem;padding:.5rem .6rem .7rem}
+  #nav button{flex-direction:column;gap:.15rem;padding:.45rem .1rem;font-size:.9rem}
+  body{padding-bottom:6.5rem}
+  #toast{bottom:6.4rem}
+  #tVendasBox{display:none}#vCards{display:block}
+}
+/* tablet em pé (601 px no Tab A7 Lite) e celular: o mês desce para uma linha só dele */
+@media (max-width:850px){
+  #mesBox{order:3;flex:1 1 100%;justify-content:space-between}#mesBox .campo{flex:1}
+  #mesBox button{width:3.4rem}
+}
+@media (max-width:560px){
+  #topo,main{padding-left:.9rem;padding-right:.9rem}
+  .hero{font-size:2.4rem}
+  #nav button{font-size:min(.9rem,3.1vw)}
+  #topo{gap:.6rem .5rem}#topo h1{font-size:min(1.7rem,6.6vw)}#status{font-size:min(.93rem,3.4vw);padding:.4rem .6rem}.ib{width:min(3rem,12vw);height:min(3rem,12vw)}
+  #mesBox .campo{min-width:0}
+  .campos.dois{grid-template-columns:1fr}
+  .chips{grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(4.2rem,1fr))}
+  .li .quebra{flex-basis:100%}
+  details.item[open]>.mais{padding-left:0}
+}
 </style>
 </head>
 <body>
-<header>
-  <nav id="nav">
-    <button data-s="geral" class="on"><span class="ico">📊</span><span class="txt">Geral</span></button>
-    <button data-s="vendas"><span class="ico">🧾</span><span class="txt">Vendas</span></button>
-    <button data-s="despesas"><span class="ico">💸</span><span class="txt">Despesas</span></button>
-    <button data-s="clientes"><span class="ico">👥</span><span class="txt">Clientes</span></button>
-    <button data-s="dizimo"><span class="ico">🙏</span><span class="txt">Dízimo</span></button>
-    <button data-s="resumo"><span class="ico">📈</span><span class="txt">Resumo</span></button>
-    <button data-s="config"><span class="ico">⚙️</span><span class="txt">Config</span></button>
-  </nav>
-  <span id="status">sem dados</span>
-</header>
+<nav id="nav" hidden>
+  <button data-s="geral" class="on"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início</button>
+  <button data-s="vendas"><svg class="i" viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6"/></svg>Vendas</button>
+  <button data-s="despesas"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 11h20M6 15h4"/></svg>Despesas</button>
+  <button data-s="fechamento"><svg class="i" viewBox="0 0 24 24"><path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>Fechamento</button>
+  <button data-s="clientes"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 8M22 21c0-3-1-5-4-6"/></svg>Clientes</button>
+</nav>
 
 <div id="gate" class="card">
   <h2>Abrir os dados</h2>
   <p class="orienta">Os dados ficam no arquivo <b>dados.json</b>, na pasta Meu Drive › Mecanica › Painel. Cada alteração é salva na hora neste aparelho e enviada para o arquivo.</p>
-  <div class="row" style="justify-content:center">
+  <div class="row" style="justify-content:center;margin-top:1rem">
     <button class="btn" id="btnReabrir" style="display:none">Continuar com dados.json</button>
-    <button class="btn" id="btnAbrir">📁 Escolher dados.json deste computador…</button>
+    <button class="btn" id="btnAbrir">Escolher dados.json deste computador…</button>
   </div>
   <div id="boxDrive" style="display:none;margin-top:12px">
     <div class="row" style="justify-content:center">
-      <button class="btn" id="btnDrive">☁️ Abrir pelo Google Drive</button>
+      <button class="btn" id="btnDrive">Abrir pelo Google Drive</button>
       <button class="btn sec2" id="btnDriveOutro" style="display:none">Escolher outro arquivo no Drive…</button>
     </div>
     <p class="muted orienta">Use no tablet ou celular: entra com sua conta Google e escolhe o dados.json uma vez.</p>
@@ -183,188 +214,176 @@ table tr:nth-child(even) td{background:#f8fafc}
   <button class="btn sec2" id="btnVoltar" style="display:none">Voltar ao painel</button>
 </div>
 
-<main id="app" style="display:none">
-<div id="aviso" role="status" hidden><span id="avisoTxt"></span><button class="btn sm" id="reconectar"></button></div>
+<div id="app" style="display:none">
+<header id="topo">
+  <h1 id="titulo">Oficina</h1>
+  <div id="mesBox">
+    <button id="mesAnt" aria-label="Mês anterior"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="campo"><span id="mesTxt"></span><input type="month" id="mes" aria-label="Mês"></div>
+    <button id="mesProx" aria-label="Próximo mês"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <span id="status" role="status">sem dados</span>
+  <button class="ib" id="btnCfg" aria-label="Configurações"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+</header>
+<main>
+<div id="aviso" class="alerta" role="status" hidden><div id="avisoTxt"></div><button class="btn claro sm" id="reconectar"></button></div>
 
-<!-- VISÃO GERAL -->
+<!-- INÍCIO -->
 <section class="sec on" id="s-geral">
-  <div class="row" style="margin-bottom:12px">
-    <label>Ano <select id="gAno"></select></label>
-    <span class="muted" id="gObs"></span>
+  <div class="alerta" id="iFalta" hidden></div>
+  <div class="card"><div class="muted">Lucro da oficina no mês, já sem as despesas</div><div class="hero" id="iLucro"></div></div>
+  <div class="tres" id="iNumeros"></div>
+  <div class="acoes">
+    <button class="btn" id="iVenda"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nova venda</button>
+    <button class="btn sec2" id="iFalar"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>Falar venda</button>
+    <button class="btn sec2" id="iDesp"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Despesa</button>
   </div>
-  <div class="kpis" id="gKpis"></div>
-  <div class="card"><h2>📊 Faturamento e lucro por mês</h2><div class="chart"><canvas id="cMes"></canvas></div></div>
-  <div class="grid2">
-    <div class="card"><h2>Evolução anual</h2><div class="chart"><canvas id="cAno"></canvas></div></div>
-    <div class="card"><h2>Formas de pagamento (ano selecionado)</h2><div class="chart"><canvas id="cMet"></canvas></div></div>
-  </div>
-  <div class="card"><h2>Faturamento: mês × ano</h2><div class="scroll"><table class="heat" id="tHeat"></table></div>
-    <p class="muted">Cada célula tem a cor proporcional ao faturamento do mês. A última coluna é a variação do ano selecionado contra o ano anterior.</p></div>
-  <div class="card"><h2>Fechamento mensal</h2><div class="scroll"><table id="tFech"></table></div></div>
+  <div class="card"><div class="row entre"><h2>Faturamento por mês</h2><span class="muted" id="iAno"></span></div><div class="bars" id="iBars"></div><div class="lb" id="iLb"></div></div>
+  <div class="card"><div class="row entre"><h2>Últimas vendas</h2><button class="link" id="iTodas">ver todas</button></div><div class="lista" id="iUltimas"></div></div>
+  <details class="card bloco" id="analise"><summary>Análise do ano</summary>
+    <div class="row" style="margin-top:1rem"><label>Ano <select id="gAno"></select></label><span class="muted" id="gObs"></span></div>
+    <div class="kpis" id="gKpis"></div>
+    <h2>Faturamento e lucro por mês</h2><div class="chart"><canvas id="cMes"></canvas></div>
+    <div class="grid2">
+      <div><h2>Evolução anual</h2><div class="chart"><canvas id="cAno"></canvas></div></div>
+      <div><h2>Formas de pagamento</h2><div class="chart"><canvas id="cMet"></canvas></div></div>
+    </div>
+    <h2>Faturamento: mês × ano</h2><div class="scroll"><table class="heat" id="tHeat"></table></div>
+    <p class="muted">Quanto mais forte a cor, maior o faturamento. A última coluna compara o ano selecionado com o anterior.</p>
+    <h2>Números de cada mês</h2><div class="scroll"><table id="tFech"></table></div>
+  </details>
 </section>
 
 <!-- VENDAS -->
 <section class="sec" id="s-vendas">
   <div class="card">
-    <div class="vtopo"><h2 id="vTitulo">Nova venda</h2><button type="button" class="btn sm" id="vVoz">🎤 Falar venda</button></div>
+    <div class="row entre"><h2 id="vTitulo">Nova venda</h2><button type="button" class="btn sec2 sm" id="vVoz">🎤 Falar venda</button></div>
     <div class="voz" id="vVozBox" hidden>
-      <input id="vVozTexto" placeholder="ou digite: Caio, peças 300, serviço 200, cobrei 550 no pix">
-      <button type="button" class="btn sec2" id="vVozIr">Preencher</button>
+      <input id="vVozTexto" aria-label="Frase da venda" placeholder="ou digite: Caio, peças 300, serviço 200, cobrei 550 no pix">
+      <button type="button" class="btn sm" id="vVozIr">Preencher</button>
       <div class="muted" id="vVozMsg" style="flex-basis:100%">Fale a venda e a Gemini preenche os campos. Você confere e salva.</div>
     </div>
-    <form class="f" id="fVenda" autocomplete="off">
+    <form id="fVenda" autocomplete="off">
       <input type="hidden" name="id">
-      <label>Cliente<input name="cliente" list="dlClientes" required></label>
-      <label>Data<input name="data" type="date" required></label>
-      <label>Venda de peças (R$)<input name="pecas" type="number" step="0.01" min="0" value="0"></label>
-      <label>Margem em peças – seu ganho (R$)<input name="descPecas" type="number" step="0.01" min="0" value="0"></label>
-      <label>Serviço (R$)<input name="servico" type="number" step="0.01" min="0" value="0"></label>
-      <label>Valor cobrado (R$)<input name="cobrado" type="number" step="0.01" min="0" value="0"></label>
-      <label style="display:none">Pagamento<select name="metodo" id="selMetodo"></select></label>
-      <div class="chips" id="vChips" style="grid-column:1/-1"></div>
-      <div id="vInfoLinha" style="grid-column:1/-1;display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--acc);font-weight:600">
-        <button type="button" class="info" id="vInfoBtn" aria-expanded="false">i</button><span>Como o lucro é calculado</span>
+      <div class="campos dois">
+        <label class="fd">Cliente<input name="cliente" list="dlClientes" required></label>
+        <label class="fd">Data<input name="data" type="date" required></label>
       </div>
-      <div class="infobox" id="vInfo" hidden style="grid-column:1/-1">
-        <div class="calc" style="margin-bottom:10px"><b>Nesta venda:</b> <span id="vCalc"></span></div>
-        <p style="margin:6px 0"><b>Lucro = valor cobrado + desconto em peças − venda de peças − taxa</b></p>
-        <ul style="margin:0;padding-left:18px">
-          <li><b>Valor cobrado</b>: o que o cliente paga (peças + serviço + o valor a mais que você define na hora).</li>
-          <li><b>Desconto em peças</b>: o que você ganha comprando a peça mais barato e vendendo pelo preço da loja.</li>
-          <li><b>Venda de peças</b>: o preço original da peça. Sai do lucro porque esse dinheiro volta para a loja.</li>
+      <div class="campos val">
+        <label class="fd">Peças (R$)<input name="pecas" type="number" inputmode="decimal" step="0.01" min="0" value="0"></label>
+        <label class="fd">Serviço (R$)<input name="servico" type="number" inputmode="decimal" step="0.01" min="0" value="0"></label>
+        <label class="fd">Cobrado (R$)<input name="cobrado" type="number" inputmode="decimal" step="0.01" min="0" value="0"></label>
+        <label class="fd" id="vMargemBox" hidden>Seu ganho nas peças (R$)<input name="descPecas" type="number" inputmode="decimal" step="0.01" min="0" value="0"></label>
+      </div>
+      <div class="row entre muted" style="gap:0 1rem"><span id="vMargemTxt"></span><span id="vMais"></span></div>
+      <select name="metodo" id="selMetodo" hidden aria-hidden="true"></select>
+      <div class="chips" id="vChips"></div>
+      <div class="chips" id="vParc" hidden></div>
+      <div class="lucrobox" id="vLucroBox">
+        <div><div class="muted">Seu lucro nesta venda</div><div class="v" id="vLucro"></div></div>
+        <div class="muted" id="vRecebe"></div>
+        <div class="botoes"><button class="btn neutro" type="button" id="vCancelar">Limpar</button><button class="btn" type="submit">Salvar venda</button></div>
+      </div>
+      <button type="button" class="link" id="vInfoBtn" aria-expanded="false" style="justify-self:start">Como o lucro é calculado</button>
+      <div class="infobox" id="vInfo" hidden>
+        <p><b>Nesta venda:</b> <span id="vCalc"></span></p>
+        <p style="margin:.7rem 0 .3rem"><b>Lucro = valor cobrado + seu ganho nas peças − peças − taxa</b></p>
+        <ul style="margin:0;padding-left:1.3rem">
+          <li><b>Cobrado do cliente</b>: o que ele paga (peças + serviço + o valor a mais que você define na hora).</li>
+          <li><b>Seu ganho nas peças</b>: o que você ganha comprando a peça mais barato e vendendo pelo preço da loja.</li>
+          <li><b>Peças</b>: o preço original. Sai do lucro porque esse dinheiro volta para a loja.</li>
           <li><b>Taxa</b>: o que a maquininha cobra no cartão.</li>
         </ul>
-        <p style="margin:6px 0 0">É o mesmo que <b>serviço + desconto em peças + valor a mais − taxa</b>.<br>
-        Exemplo: cobrado R$ 639, peças R$ 304 com 10% de desconto (R$ 30,40), crédito 2x (taxa R$ 34,44):
-        639 + 30,40 − 304 − 34,44 = <b>R$ 330,96</b>.</p>
-        <p style="margin:6px 0 0"><b>Preenchimento automático:</b> a margem em peças vem com 10% das peças (padrão em Config); se for diferente, é só alterar o valor em R$.
-        O valor cobrado vem com peças + serviço; altere se cobrou a mais ou a menos.</p>
-        <p class="muted" style="margin:6px 0 0">Esse é o lucro de cada venda. O "Lucro final" do mês ainda desconta as despesas (MEI, INSS, combustível…).</p>
-      </div>
-      <div class="row" style="grid-column:1/-1">
-        <button class="btn" type="submit">Salvar venda</button>
-        <button class="btn sec2" type="button" id="vCancelar">Limpar</button>
+        <p style="margin:.7rem 0 0"><b>Preenchimento automático:</b> o ganho nas peças vem com o percentual padrão (Config) e o valor cobrado vem com peças + serviço. Os dois podem ser alterados.</p>
+        <p class="muted" style="margin:.5rem 0 0">Esse é o lucro de cada venda. As despesas do mês (MEI, INSS, combustível…) são descontadas no Fechamento.</p>
       </div>
     </form>
     <datalist id="dlClientes"></datalist>
   </div>
   <div class="card">
-    <h2>📋 Vendas do mês</h2>
-    <div class="row" id="vFiltros" style="align-items:end;margin-bottom:8px">
-      <label>Mês<input type="month" id="vMes"></label><label class="busca">Buscar<input id="vBusca" placeholder="cliente"></label>
-      <div style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:2px">
-        <a href="#" id="vTrocaPasta" class="muted" title="Esquece a pasta escolhida e pergunta de novo no próximo Excel">trocar pasta</a>
-        <button class="btn sec2" id="vExcel" title="Cria a planilha Excel do mês dentro da pasta do ano (ex.: Mecanica, pasta 2026)">📄 Exportar</button>
-      </div>
-    </div>
-    <div id="vResumo" class="muted" style="margin-bottom:8px"></div>
-    <div class="scroll"><table id="tVendas"></table></div>
+    <div class="row entre"><h2 id="vListaTit">Vendas do mês</h2><a href="#" id="vTrocaPasta" class="muted" title="Esquece a pasta escolhida e pergunta de novo no próximo Excel">trocar pasta</a></div>
+    <div id="vFiltros"><input id="vBusca" type="search" placeholder="Buscar cliente em todos os meses" aria-label="Buscar cliente"><button class="btn sec2" id="vExcel" title="Cria a planilha Excel do mês dentro da pasta do ano">Exportar</button></div>
+    <div id="vResumo" class="muted"></div>
+    <div class="scroll" id="tVendasBox"><table id="tVendas"></table></div>
     <div id="vCards"></div>
   </div>
 </section>
 
 <!-- DESPESAS -->
 <section class="sec" id="s-despesas">
-  <div class="card">
-    <h2>💸 Lançar despesa</h2>
-    <form class="f" id="fDesp" autocomplete="off">
+  <div class="card"><div class="row entre"><div><div class="muted" id="dTotTit"></div><div class="hero" id="dTotal" style="font-size:2.7rem"></div></div>
+    <button class="btn" id="dNova"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nova despesa</button></div></div>
+  <div class="card" id="dFormCard" hidden>
+    <h2 id="dFormTit">Nova despesa</h2>
+    <form id="fDesp" autocomplete="off" style="display:grid;gap:.85rem;margin-top:.9rem">
       <input type="hidden" name="id">
-      <label>Mês<input name="data" type="month" required></label>
-      <label>Categoria<select name="categoria" id="selCat"></select></label>
-      <label>Descrição<input name="descricao"></label>
-      <label>Valor (R$)<input name="valor" type="number" step="0.01" min="0" required></label>
-      <div class="row"><button class="btn" type="submit">Salvar</button><button class="btn sec2" type="button" id="dCancelar">Limpar</button></div>
+      <div class="campos">
+        <label class="fd">Mês<input name="data" type="month" required></label>
+        <label class="fd">Categoria<select name="categoria" id="selCat"></select></label>
+        <label class="fd">Valor (R$)<input name="valor" type="number" inputmode="decimal" step="0.01" min="0" required></label>
+        <label class="fd">Descrição (opcional)<input name="descricao"></label>
+      </div>
+      <div class="botoes"><button class="btn" type="submit">Salvar despesa</button><button class="btn neutro" type="button" id="dCancelar">Cancelar</button></div>
     </form>
-    <div class="row" style="margin-top:10px">
-      <button class="btn sec2" id="dCopiar">Copiar despesas fixas do mês anterior</button>
-      <span class="muted">Copia MEI, INSS e Combustível do mês anterior para o mês escolhido abaixo.</span>
-    </div>
   </div>
-  <div class="card">
-    <div class="row" style="justify-content:space-between;margin-bottom:8px">
-      <h2 style="margin:0">Despesas</h2>
-      <label>Mês<input type="month" id="dMes"></label>
-    </div>
-    <div class="scroll"><table id="tDesp"></table></div>
-    <p class="muted">Só os meses a partir de março/2026 tinham despesas registradas nas planilhas. Nos meses anteriores, o lucro final mostra apenas o lucro das vendas.</p>
+  <div class="card"><div class="row entre"><h2>Despesas de todo mês</h2><span class="muted" id="dFaltam"></span></div><div class="lista" id="dFixas"></div></div>
+  <div class="card"><h2>Outras despesas</h2><div class="lista" id="dOutras"></div></div>
+  <div class="card"><div class="row entre"><h2>Total por mês</h2><span class="muted">em R$</span></div><div class="bars" id="dBars" style="height:9.5rem"></div><div class="lb" id="dLb"></div></div>
+</section>
+
+<!-- FECHAMENTO (dízimo + resumo) -->
+<section class="sec" id="s-fechamento">
+  <div class="alerta" id="fFalta" hidden></div>
+  <div class="card"><h2>Conta do mês</h2><div id="zItens"></div>
+    <button class="link" id="zOutra">+ Outra entrada</button>
+    <div class="cl"><span>Despesas <button class="link" id="zVerDesp">ver</button></span><span class="taxa" id="zDesp"></span></div>
+    <div class="cl t"><span>Total</span><span id="zBase"></span></div>
   </div>
+  <div class="card" id="dizCard"><div class="row entre"><div><div class="muted" id="zDizTit">Dízimo a dar (10%)</div><div class="hero" id="zDiz"></div><div class="muted" id="zDizObs"></div></div><button class="btn" id="zDado"></button></div></div>
+  <div class="card"><div class="row entre"><div><div class="muted">Fica para você</div><div class="medio" id="zFica" style="font-size:2rem"></div></div><div class="muted">depois das despesas e do dízimo</div></div></div>
+  <details class="card bloco"><summary>Mais opções do dízimo</summary><div class="row" style="margin-top:1rem">
+    <button class="btn sec2 sm" id="zCopiar">Copiar valores do mês anterior</button><button class="btn sec2 sm" id="zReset">Voltar ao automático</button><button class="btn del sm" id="zExcluir">Mês sem dízimo</button></div></details>
+  <div class="card"><h2 id="zAnoTit"></h2><div class="lista" id="zMeses"></div></div>
+  <details class="card bloco"><summary>Histórico completo</summary><div class="scroll"><table id="tDizHist"></table></div></details>
 </section>
 
 <!-- CLIENTES -->
 <section class="sec" id="s-clientes">
-  <div class="grid2">
-    <div class="card"><h2>Melhores clientes (todos os anos)</h2><div class="scroll"><table id="tTop"></table></div></div>
-    <div class="card"><h2>Clientes sumidos</h2>
-      <p class="muted">Clientes que vieram 2 vezes ou mais e não voltam há mais de <input id="cDias" type="number" value="180" style="width:70px"> dias. Vale chamar no WhatsApp.</p>
-      <div class="scroll"><table id="tSumidos"></table></div></div>
-  </div>
-  <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Histórico do cliente</h2><label>Cliente<input id="cBusca" list="dlClientes"></label></div>
-    <div id="cHist" style="margin-top:10px"></div></div>
-</section>
-
-<!-- DÍZIMO -->
-<section class="sec" id="s-dizimo">
-  <div class="card" style="max-width:640px">
-    <div class="row" style="justify-content:space-between;margin-bottom:8px">
-      <h2 style="margin:0">🙏 Dízimo do mês</h2>
-      <label>Mês<input type="month" id="zMes"></label>
-    </div>
-    <table id="tDiz" class="resumo"></table>
-    <p class="muted" id="zLucro"></p>
-    <p class="muted">Salva automaticamente ao digitar.</p>
-  </div>
-  <div class="card"><h2>Histórico</h2><div class="scroll"><table id="tDizHist"></table></div></div>
-</section>
-
-<!-- RESUMO -->
-<section class="sec" id="s-resumo">
-  <div class="card" style="max-width:560px">
-    <div class="row" style="justify-content:space-between;margin-bottom:8px">
-      <h2 style="margin:0">📈 Resumo do mês</h2>
-      <label>Mês<input type="month" id="rMes"></label>
-    </div>
-    <table id="tResumo" class="resumo"></table>
-    <p class="muted" id="rObs"></p>
-  </div>
-  <div class="card">
-    <div class="row" style="justify-content:space-between;margin-bottom:8px">
-      <h2 style="margin:0">Resumo do ano</h2>
-      <label>Ano<select id="rAno"></select></label>
-    </div>
-    <div class="scroll"><table id="tResumoAno"></table></div>
-  </div>
+  <input id="cBusca" type="search" list="dlClientes" placeholder="Buscar cliente" aria-label="Buscar cliente" style="width:100%">
+  <div class="card" id="cHist" hidden></div>
+  <div class="card"><div class="row entre"><h2>Vale chamar de volta</h2><label style="flex-direction:row;align-items:center;gap:.5rem">sem vir há mais de <input id="cDias" type="number" value="180" style="width:5.5rem"> dias</label></div><div class="lista" id="cSumidos"></div></div>
+  <div class="card"><div class="row entre"><h2>Melhores clientes</h2><span class="muted">total gasto</span></div><div class="lista" id="cTop"></div><button class="link" id="cMais">ver mais</button></div>
 </section>
 
 <!-- CONFIG -->
 <section class="sec" id="s-config">
   <div class="grid2">
-    <div class="card"><h2>Gemini (venda por voz)</h2>
-      <label>Chave da API da Gemini<input id="cfgGemini" type="password" autocomplete="off" placeholder="cole aqui a chave da Gemini"></label>
-      <div class="row" style="margin-top:8px"><button class="btn sec2" id="cfgGemTestar">Testar chave</button><span class="muted" id="cfgGemMsg"></span></div>
-      <p class="muted">A chave fica guardada no dados.json, no seu Google Drive: cola uma vez e vale no computador e no tablet. Não vai para o GitHub.</p></div>
     <div class="card"><h2>Tamanho da letra</h2>
-      <div class="row" id="cfgFonte"></div>
-      <p class="muted">Vale só para este aparelho (computador e tablet podem ter tamanhos diferentes).</p></div>
-    <div class="card"><h2>Margem em peças</h2>
-      <label style="max-width:220px">Margem padrão (%)<input id="cfgMargem" type="number" step="0.1" min="0" max="100"></label>
-      <p class="muted">É a % que já vem preenchida em cada venda nova. Em cada venda você ainda pode mudar.</p></div>
+      <div class="row" id="cfgFonte" style="margin-top:.8rem"></div>
+      <p class="muted" style="margin-top:.6rem">Vale só para este aparelho.</p></div>
+    <div class="card"><h2>Ganho nas peças</h2>
+      <label style="max-width:16rem;margin-top:.8rem">Percentual padrão (%)<input id="cfgMargem" type="number" step="0.1" min="0" max="100"></label>
+      <p class="muted" style="margin-top:.6rem">Já vem preenchido em cada venda nova. Em cada venda você ainda pode mudar.</p></div>
     <div class="card"><h2>Taxas da maquininha</h2><table id="tTaxas"></table>
-      <p class="muted">Ao mudar uma taxa, só as vendas novas usam o valor novo.</p></div>
+      <p class="muted" style="margin-top:.6rem">Ao mudar uma taxa, só as vendas novas usam o valor novo.</p></div>
+    <div class="card"><h2>Venda por voz (Gemini)</h2>
+      <label style="margin-top:.8rem">Chave da API da Gemini<input id="cfgGemini" type="password" autocomplete="off" placeholder="cole aqui a chave da Gemini"></label>
+      <div class="row" style="margin-top:.7rem"><button class="btn sec2 sm" id="cfgGemTestar">Testar chave</button><span class="muted" id="cfgGemMsg"></span></div>
+      <p class="muted" style="margin-top:.6rem">A chave fica guardada no dados.json, no seu Google Drive: cola uma vez e vale em todos os aparelhos. Não vai para o GitHub.</p></div>
     <div class="card"><h2>Arquivo e exportação</h2>
-      <p class="muted" id="cfgInfo"></p>
+      <p class="muted" id="cfgInfo" style="margin:.6rem 0"></p>
       <div class="row">
-        <button class="btn sec2" id="xVendas">Exportar vendas (.csv)</button>
-        <button class="btn sec2" id="xDesp">Exportar despesas (.csv)</button>
-        <button class="btn sec2" id="xJson">Baixar cópia do dados.json</button>
-        <button class="btn sec2" id="xTrocar">Trocar o arquivo de dados…</button>
-      </div>
-      <p class="muted">O CSV abre direto no Excel.</p>
-    </div>
+        <button class="btn sec2 sm" id="xVendas">Exportar vendas (.csv)</button>
+        <button class="btn sec2 sm" id="xDesp">Exportar despesas (.csv)</button>
+        <button class="btn sec2 sm" id="xJson">Baixar cópia do dados.json</button>
+        <button class="btn sec2 sm" id="xTrocar">Trocar o arquivo de dados…</button>
+      </div></div>
   </div>
 </section>
 </main>
-
 <footer id="rodape">Criado por Guilherme Oliveira | Versão <span id="versao"></span></footer>
+</div>
+<div id="toast" role="status" hidden><span></span><button type="button">Desfazer</button></div>
 
 <script>
 const MESES=["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
@@ -386,7 +405,7 @@ const hoje=()=>new Date().toLocaleDateString("sv-SE");
 const fmtData=d=>d?d.split("-").reverse().join("/"):"";
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.12.0";
+const VERSAO="1.13.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -515,7 +534,7 @@ if(canal)canal.onmessage=async e=>{
    Só um lado mudou: vale o que mudou. Os dois mudaram o mesmo lançamento: vale este aparelho, e a pessoa é avisada.
    Um apagou e o outro editou: fica o editado. */
 const canon=x=>JSON.stringify(x,(k,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:1)):v);
-const LISTAS=["vendas","despesas"], MAPAS=["dizimos","taxas"], SEM_CONTAR=["atualizado","proximoId"];
+const LISTAS=["vendas","despesas"], MAPAS=["dizimos","taxas","contatos"], SEM_CONTAR=["atualizado","proximoId"];
 const porId=L=>new Map((L||[]).map(x=>[x.id,x]));
 function escolher(b,m,o){ // devolve [valor, houve conflito]
   const cb=canon(b),cm=canon(m),co=canon(o);
@@ -540,7 +559,7 @@ function juntar(b,m,o){
       for(const i of new Set([...Object.keys(O),...Object.keys(M)])){
         const [v,c]=escolher(B[i],M[i],O[i]);
         if(v!==undefined)r[k][i]=v;
-        if(c)conflitos.push(k==="dizimos"?`dízimo de ${i.split("-").reverse().join("/")}`:`taxa de ${i}`);
+        if(c)conflitos.push(k==="dizimos"?`dízimo de ${i.split("-").reverse().join("/")}`:k==="contatos"?`telefone de ${i}`:`taxa de ${i}`);
       }
     }else if(SEM_CONTAR.includes(k))r[k]=[m[k],o[k]].filter(x=>x!=null).sort((x,y)=>x<y?1:-1)[0];
     else{const [v]=escolher(b[k],m[k],o[k]);if(v!==undefined)r[k]=v}
@@ -607,9 +626,9 @@ $("#btnAbrir").onclick=async()=>{
 $("#btnDrive").onclick=()=>abrirDrive(false).catch(erroGate);
 $("#btnDriveOutro").onclick=()=>abrirDrive(true).catch(erroGate);
 // Trocar de arquivo com o painel já aberto (Config).
-$("#xTrocar").onclick=()=>{$("#app").style.display="none";$("#gate").style.display="";$("#btnVoltar").style.display="";$("#gateMsg").textContent="";
+$("#xTrocar").onclick=()=>{mostrarApp(false);$("#btnVoltar").style.display="";$("#gateMsg").textContent="";
   if(LS.get("driveArquivo"))$("#btnDriveOutro").style.display="";scrollTo(0,0)};
-$("#btnVoltar").onclick=()=>{$("#gate").style.display="none";$("#app").style.display="";render()};
+$("#btnVoltar").onclick=()=>{mostrarApp(true);render()};
 // Ao abrir/atualizar a página: mostra na hora a cópia deste aparelho, mesmo sem login e sem internet, e sincroniza depois.
 // Sem cópia (primeira vez), reabre a última fonte usada; se o navegador ou o Google pedirem confirmação, basta um toque.
 (async()=>{
@@ -710,11 +729,11 @@ function mostrarSituacao(){
   else if(situacao==="rede"){txt="Sem internet. "+(qtd||"Pode lançar normalmente: fica salvo neste aparelho.")+" O envio é automático quando a internet voltar.";botao="Tentar agora"}
   else if(situacao==="erro"){txt=`Não consegui sincronizar com o ${drive?"Google Drive":"dados.json"} (${erroSinc}). ${qtd} Vou continuar tentando.`;botao="Tentar agora"}
   a.hidden=!txt;a.classList.toggle("grave",!copiaOk&&!!n);$("#avisoTxt").textContent=txt;b.textContent=botao;
-  const nome=drive?"☁ Drive":"📁 arquivo local";
   if(!copiaOk&&n)status("NÃO salvo",true);
-  else if(n)status(`📱 ${n} para enviar`);
-  else if(situacao!=="ok")status("📱 só neste aparelho");
-  else status(nome+(sincronizar.hora?" · salvo às "+sincronizar.hora:""));
+  else if(n)status(`${n} para enviar`,"pend");
+  else if(situacao!=="ok")status("Só neste aparelho","pend");
+  else status("✓ Tudo salvo","ok");
+  $("#status").title=(drive?"Google Drive":"Arquivo local")+(sincronizar.hora?" · enviado às "+sincronizar.hora:"");
 }
 $("#reconectar").onclick=async()=>{
   try{if(fonte&&!await fonte.pronta())await fonte.conectar();await sincronizar()}
@@ -728,18 +747,9 @@ addEventListener("focus",conferirArquivo);
 addEventListener("online",conferirArquivo);
 setInterval(()=>{if(!document.hidden&&fonte&&Date.now()-ultimaConferencia>=fonte.intervalo)conferirArquivo()},5000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)conferirArquivo()});
-// Mensagens de status: avisos normais ficam discretos depois de alguns segundos; erros continuam em destaque.
-function status(t,erro){const s=$("#status");if(s.textContent===t&&!erro)return;s.textContent=t;s.style.color=erro?"#fca5a5":"";s.classList.remove("sutil");
-  clearTimeout(status.t);if(!erro)status.t=setTimeout(()=>s.classList.add("sutil"),3000)}
-// id único mesmo com dois aparelhos lançando sem internet (o contador proximoId, usado até a 1.9.7, repetiria números)
+// Etiqueta no topo: ok (verde), pend (amarelo), erro (vermelho).
+function status(t,cls){const s=$("#status");s.textContent=t;s.className=cls===true?"erro":cls||""}
 const novoId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-
-/* ---------- navegação ---------- */
-$("#nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;
-  document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x===b));
-  document.querySelectorAll(".sec").forEach(s=>s.classList.toggle("on",s.id==="s-"+b.dataset.s));
-  render();
-};
 
 /* ---------- agregações ---------- */
 function agregar(){
@@ -751,10 +761,78 @@ function agregar(){
 }
 const anos=()=>[...new Set(D.vendas.map(v=>+v.data.slice(0,4)))].sort();
 
-/* ---------- visão geral ---------- */
+/* ---------- navegação e mês ----------
+   Um mês só para todas as telas (MES, "AAAA-MM"), escolhido no topo. */
+let MES=hoje().slice(0,7), abaAntes="geral";
+const TITULOS={geral:"Oficina",vendas:"Vendas",despesas:"Despesas",fechamento:"Fechamento",clientes:"Clientes",config:"Configurações"};
+const MESES_EXT=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const nomeMes=m=>MESES_EXT[+m.slice(5,7)-1], fmtMes=d=>d?`${MESES[+d.slice(5,7)-1]}/${d.slice(0,4)}`:"";
+const somaMes=(m,n)=>{const [a,b]=m.split("-").map(Number),d=new Date(a,b-1+n,1);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`};
+const abaAtual=()=>document.querySelector(".sec.on").id.slice(2);
+function setMes(m){if(!/^\d{4}-\d{2}$/.test(m))m=MES;MES=m;$("#mes").value=m;$("#mesTxt").textContent=`${nomeMes(m)} ${m.slice(0,4)}`}
+function irPara(aba,m){
+  if(m)setMes(m);
+  if(aba==="config"&&abaAtual()!=="config")abaAntes=abaAtual();
+  document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x.dataset.s===aba));
+  document.querySelectorAll(".sec").forEach(s=>s.classList.toggle("on",s.id==="s-"+aba));
+  $("#btnCfg").classList.toggle("on",aba==="config");
+  $("#titulo").textContent=TITULOS[aba];$("#mesBox").hidden=aba==="clientes"||aba==="config";
+  render();scrollTo(0,0);
+}
+window.irPara=irPara;
+$("#nav").onclick=e=>{const b=e.target.closest("button");if(b)irPara(b.dataset.s)};
+$("#btnCfg").onclick=()=>irPara(abaAtual()==="config"?abaAntes:"config");
+$("#mesAnt").onclick=()=>{setMes(somaMes(MES,-1));render()};
+$("#mesProx").onclick=()=>{setMes(somaMes(MES,1));render()};
+$("#mes").onchange=e=>{setMes(e.target.value);render()};
+$("#mes").onclick=e=>{try{e.target.showPicker()}catch{}};
+function mostrarApp(sim){$("#gate").style.display=sim?"none":"";$("#app").style.display=sim?"":"none";$("#nav").hidden=!sim}
+
+/* Aviso rápido embaixo, com "Desfazer" quando dá para voltar atrás. */
+function toast(t,desfazer){
+  const c=$("#toast"),b=c.querySelector("button");c.querySelector("span").textContent=t;b.hidden=!desfazer;c.hidden=false;
+  b.onclick=()=>{c.hidden=true;desfazer();salvar();render()};
+  clearTimeout(toast.t);toast.t=setTimeout(()=>c.hidden=true,desfazer?9000:3500);
+}
+// Barras por mês: tocar numa barra vai para aquele mês.
+function barras(alvo,rotulos,L,fmt,todos){
+  const mx=Math.max(...L.map(x=>x.v),1), topo=L.reduce((a,x)=>x.v>a.v?x:a,L[0]);
+  $(alvo).innerHTML=L.map(x=>`<button type="button" class="${x.m===MES?"on":""}" onclick="setMes('${x.m}');render()" aria-label="${nomeMes(x.m)}: ${brl(x.v)}" title="${nomeMes(x.m)}: ${brl(x.v)}"><i style="height:${Math.max(0,x.v)/mx*100}%">${x.v&&(todos||x===topo||x.m===MES)?`<b>${fmt(x.v)}</b>`:""}</i></button>`).join("");
+  $(rotulos).innerHTML=L.map(x=>`<span>${MESES[+x.m.slice(5)-1]}</span>`).join("");
+}
+const iniciais=n=>n.split(" ").filter(x=>!/^(da|de|do|das|dos|e)$/i.test(x)).map(x=>x[0]).join("").slice(0,2).toUpperCase();
+const IC={ok:'<svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>',al:'<svg class="i" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18v.1"/></svg>',msg:'<svg class="i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-12 7l-6 2 2-5a8 8 0 1 1 16-4z"/></svg>'};
+
+/* ---------- início ---------- */
 function renderGeral(){
+  const M=agregar(), x=M[MES]||{fat:0,lucro:0,desp:0,n:0}, ano=MES.slice(0,4), mesAnt=`${+ano-1}${MES.slice(4)}`;
+  avisoFaltam("#iFalta");
+  $("#iLucro").textContent=brl(x.lucro-x.desp);$("#iLucro").classList.toggle("down",x.lucro<x.desp);
+  // mês em andamento: compara com o ano passado só até o mesmo dia
+  const hj=hoje(), parcial=MES===hj.slice(0,7), ant=D.vendas.reduce((s,v)=>v.data.startsWith(mesAnt)&&(!parcial||v.data.slice(8)<=hj.slice(8))?s+v.cobrado:s,0);
+  const p=ant&&x.fat?Math.round((x.fat/ant-1)*100):null;
+  const c=contaDizimo(MES), dado=D.dizimos[MES]?.dado, cx=(l,v,s)=>`<div class="card"><div class="muted">${l}</div><div class="medio">${v}</div><div class="muted">${s}</div></div>`;
+  $("#iNumeros").innerHTML=
+    cx("Faturamento",brl(x.fat),p==null?"&nbsp;":(p?`${Math.abs(p)}% ${p>0?"acima":"abaixo"} de `:"igual a ")+`${MESES[+MES.slice(5)-1].toLowerCase()}/${+ano-1}${parcial?` até dia ${+hj.slice(8)}`:""}`)+
+    cx(dado!=null?"Dízimo dado":"Dízimo a dar",brl(dado??c.diz),dado!=null?"✓ marcado":c.excluido?"mês sem dízimo":"10% do total do mês")+
+    cx("Atendimentos",x.n,x.n?"média "+brl0(x.fat/x.n):"&nbsp;");
+  $("#iAno").textContent=ano+" · em mil R$";
+  barras("#iBars","#iLb",MESES.map((_,i)=>{const m=`${ano}-${String(i+1).padStart(2,"0")}`;return{m,v:M[m]?.fat||0}}),v=>(v/1000).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1}));
+  const U=D.vendas.filter(v=>v.data.startsWith(MES)).slice(-4).reverse();
+  $("#iUltimas").innerHTML=U.map(v=>itemVenda(v,true)).join("")||`<p class="muted" style="padding:.8rem 0">Nenhuma venda em ${nomeMes(MES).toLowerCase()}.</p>`;
+  if($("#analise").open)renderAnalise();
+}
+$("#analise").ontoggle=()=>{if($("#analise").open)renderAnalise()};
+$("#iVenda").onclick=()=>{irPara("vendas");limparVenda();fV.cliente.focus()};
+$("#iFalar").onclick=()=>{irPara("vendas");$("#vVoz").click()};
+$("#iDesp").onclick=()=>{irPara("despesas");abrirDesp()};
+$("#iTodas").onclick=()=>irPara("vendas");
+
+/* ---------- análise do ano ---------- */
+// Gráficos e tabelas do ano: só são desenhados com a seção aberta.
+function renderAnalise(){
   const M=agregar(), A=anos(), sel=$("#gAno");
-  if(!sel.options.length){A.forEach(a=>sel.add(new Option(a,a)));sel.value=A.at(-1);sel.onchange=renderGeral}
+  if(!sel.options.length){A.forEach(a=>sel.add(new Option(a,a)));sel.value=A.at(-1);sel.onchange=renderAnalise}
   const ano=+sel.value, ant=ano-1;
   // comparar mesmo período: até o último mês com vendas no ano selecionado
   const mesesAno=Object.keys(M).filter(k=>k.startsWith(ano)).map(k=>+k.slice(5));
@@ -814,19 +892,25 @@ function chart(id,type,data,opts={}){
   charts[id]=new Chart(document.getElementById(id),{type,data,options:{...base,...opts,plugins:{...base.plugins,...opts.plugins}}});
 }
 
+
 /* ---------- vendas ---------- */
 const fV=$("#fVenda");
 // Forma de pagamento em botões: Pix, Dinheiro, Débito e Crédito (ao escolher Crédito aparecem as parcelas).
 // O select "metodo" continua no formulário (escondido) e é ele que vale para salvar.
+let maisParcelas=false;
 function chipsPagamento(){
-  const box=$("#vChips"),m=fV.metodo.value,cred=m.startsWith("Crédito");
-  box.innerHTML='<span class="rot">Pagamento</span>'+["Pix","Dinheiro","Débito","Crédito"].map(n=>
-    `<button type="button" class="chip${(n==="Crédito"?cred:m===n)?" on":""}" data-m="${n}">${n}</button>`).join("")+
-    (cred?`<select id="vParc">${Array.from({length:10},(_,i)=>`<option value="Crédito ${i+1}x"${m===`Crédito ${i+1}x`?" selected":""}>${i+1}x</option>`).join("")}</select>`:"");
+  const m=fV.metodo.value,cred=m.startsWith("Crédito"),n=cred?parseInt(m.slice(8)):0;
+  $("#vChips").innerHTML=["Pix","Dinheiro","Débito","Crédito"].map(x=>{const on=x==="Crédito"?cred:m===x;
+    return`<button type="button" class="chip${on?" on":""}" aria-pressed="${on}" data-m="${x}">${x}</button>`}).join("");
+  const box=$("#vParc");box.hidden=!cred;if(!cred){maisParcelas=false;return}
+  const tem=Object.keys(D.taxas).filter(k=>/^Crédito \d+x$/.test(k)).map(k=>parseInt(k.slice(8))).sort((a,b)=>a-b);
+  const L=maisParcelas||n>6?tem:tem.filter(x=>x<=6);
+  box.innerHTML=L.map(x=>`<button type="button" class="chip${x===n?" on":""}" aria-pressed="${x===n}" data-m="Crédito ${x}x">${x}x</button>`).join("")+
+    (L.length<tem.length?`<button type="button" class="chip" data-mais="1">mais</button>`:"");
 }
-$("#vChips").addEventListener("click",e=>{const n=e.target.dataset?.m;if(!n)return;
-  fV.metodo.value=n==="Crédito"?(fV.metodo.value.startsWith("Crédito")?fV.metodo.value:"Crédito 1x"):n;calcVenda()});
-$("#vChips").addEventListener("change",e=>{if(e.target.id==="vParc"){fV.metodo.value=e.target.value;calcVenda()}});
+$("#vChips").onclick=e=>{const n=e.target.dataset?.m;if(!n)return;
+  fV.metodo.value=n==="Crédito"?(fV.metodo.value.startsWith("Crédito")?fV.metodo.value:"Crédito 1x"):n;calcVenda()};
+$("#vParc").onclick=e=>{const d=e.target.dataset||{};if(d.mais){maisParcelas=true;chipsPagamento()}else if(d.m){fV.metodo.value=d.m;calcVenda()}};
 function calcVenda(){
   chipsPagamento();
   const g=n=>+fV[n].value||0, tx=D.taxas[fV.metodo.value]??0;
@@ -834,27 +918,30 @@ function calcVenda(){
   // = serviço + margem + valor cobrado a mais − taxa
   const taxa=r2(g("cobrado")*tx), lucro=r2(g("cobrado")-g("pecas")+g("descPecas")-taxa);
   const base=g("pecas")+g("servico"), dif=r2(g("cobrado")-base);
-  $("#vCalc").innerHTML=`Lucro = serviço ${brl(g("servico"))} + margem peças ${brl(g("descPecas"))}`+
-    (dif?` ${dif>0?"+":"−"} cobrado ${dif>0?"a mais":"a menos"} ${brl(Math.abs(dif))}${base?` (${dif>0?"+":"−"}${pct(Math.abs(dif)/base)})`:""}`:"")+
-    ` − taxa ${pct(tx)} ${brl(taxa)} = <b>${brl(lucro)}</b> · Você recebe <b>${brl(g("cobrado")-taxa)}</b>`;
+  $("#vLucro").textContent=brl(lucro);$("#vLucroBox").classList.toggle("neg",lucro<0);
+  $("#vRecebe").innerHTML=(taxa?`taxa ${brl(taxa)}<br>`:"")+`você recebe ${brl(g("cobrado")-taxa)}`;
+  $("#vMargemTxt").innerHTML=(g("pecas")||g("descPecas")?`Seu ganho nas peças: <b style="color:var(--txt)">${brl(g("descPecas"))}</b>${g("pecas")?` (${pct(g("descPecas")/g("pecas"))})`:""}`:"")+
+    (g("pecas")&&$("#vMargemBox").hidden?` <button type="button" class="link" id="vMargemAlt">alterar</button>`:"");
+  $("#vMais").textContent=dif?`${brl(Math.abs(dif))} ${dif>0?"a mais":"a menos"} que peças + serviço`:"";
+  $("#vCalc").innerHTML=`serviço ${brl(g("servico"))} + ganho nas peças ${brl(g("descPecas"))}`+
+    (dif?` ${dif>0?"+":"−"} cobrado ${dif>0?"a mais":"a menos"} ${brl(Math.abs(dif))}`:"")+
+    ` − taxa ${pct(tx)} ${brl(taxa)} = <b>${brl(lucro)}</b>`;
   return{taxa,lucro};
 }
+$("#vMargemTxt").onclick=e=>{if(e.target.id!=="vMargemAlt")return;$("#vMargemBox").hidden=false;calcVenda();fV.descPecas.focus()};
 let cobradoManual=false, descManual=false;
 const margemPadrao=()=>D.margemPadrao??10;
 fV.addEventListener("input",e=>{
-  // parcelas do crédito: anota antes de redesenhar os botões (o redesenho troca o select de lugar)
-  if(e.target.id==="vParc"){fV.metodo.value=e.target.value;calcVenda();return}
   const n=e.target.name;
   if(n==="cobrado")cobradoManual=true;
   // margem = 10% das peças, até o valor em R$ ser alterado à mão
   if(n==="descPecas")descManual=true;
   if(n==="pecas"&&!descManual)fV.descPecas.value=r2((+fV.pecas.value||0)*margemPadrao()/100);
-  if((e.target.name==="pecas"||e.target.name==="servico")&&!cobradoManual)fV.cobrado.value=r2((+fV.pecas.value||0)+(+fV.servico.value||0));
+  if((n==="pecas"||n==="servico")&&!cobradoManual)fV.cobrado.value=r2((+fV.pecas.value||0)+(+fV.servico.value||0));
   calcVenda();
 });
-fV.metodo.onchange=calcVenda;
-$("#vInfoLinha").onclick=()=>{const box=$("#vInfo");box.hidden=!box.hidden;$("#vInfoBtn").setAttribute("aria-expanded",!box.hidden)};
-function limparVenda(){fV.reset();fV.id.value="";fV.data.value=hoje();fV.metodo.value="Pix";cobradoManual=descManual=false;$("#vTitulo").textContent="Nova venda";calcVenda()}
+$("#vInfoBtn").onclick=()=>{const box=$("#vInfo");box.hidden=!box.hidden;$("#vInfoBtn").setAttribute("aria-expanded",!box.hidden)};
+function limparVenda(){fV.reset();fV.id.value="";fV.data.value=hoje();fV.metodo.value="Pix";cobradoManual=descManual=false;$("#vMargemBox").hidden=true;$("#vTitulo").textContent="Nova venda";calcVenda()}
 function esconderVoz(){if(!ouvindo)$("#vVozBox").hidden=true}
 $("#vCancelar").onclick=()=>{limparVenda();esconderVoz()};
 fV.onsubmit=e=>{e.preventDefault();
@@ -863,78 +950,134 @@ fV.onsubmit=e=>{e.preventDefault();
     servico:r2(fV.servico.value),cobrado:r2(fV.cobrado.value),metodo:fV.metodo.value,taxa,lucro,obs:D.vendas.find(x=>x.id===fV.id.value)?.obs||""}; // campo Obs saiu da tela; mantém a obs das vendas antigas ao editar
   const i=D.vendas.findIndex(x=>x.id===v.id); i>=0?D.vendas[i]=v:D.vendas.push(v);
   D.vendas.sort((a,b)=>a.data.localeCompare(b.data));
-  $("#vMes").value=v.data.slice(0,7);
-  salvar();limparVenda();esconderVoz();renderVendas();
+  setMes(v.data.slice(0,7));
+  salvar();limparVenda();esconderVoz();render();toast(`Venda de ${v.cliente} salva: ${brl(v.cobrado)}`);
 };
+// Uma venda na lista: tocar abre os detalhes com Editar e Apagar.
+function itemVenda(v,comData){
+  const m=r2(v.cobrado-v.pecas-v.servico);
+  return`<details class="item"><summary class="li"><div class="av">${esc(iniciais(v.cliente))}</div>
+    <div class="cresce"><div class="b">${esc(v.cliente)}</div><div class="muted">${comData?fmtData(v.data).slice(0,5)+" · ":""}${esc(v.metodo||"Não informado")}${v.pecas?" · peças "+brl0(v.pecas):""}</div></div>
+    <div class="fim"><div class="b">${brl(v.cobrado)}</div><div class="muted lucro">lucro ${brl(v.lucro)}</div></div></summary>
+    <div class="mais"><div class="muted">Peças ${brl(v.pecas)} · ganho nas peças ${brl(v.descPecas)} · serviço ${brl(v.servico)}${m?` · cobrado ${m>0?"a mais":"a menos"} ${brl(Math.abs(m))}`:""}${v.taxa?` · taxa <span class="taxa">${brl(v.taxa)}</span>`:""}${v.obs?" · "+esc(v.obs):""}</div>
+    <div class="row"><button class="btn sm sec2" onclick="editarVenda('${v.id}')">Editar</button><button class="btn sm del" onclick="apagar('vendas','${v.id}')">Apagar</button></div></div></details>`;
+}
 function renderVendas(){
-  const mes=$("#vMes").value, q=$("#vBusca").value.toLowerCase();
-  const L=D.vendas.filter(v=>q?(v.cliente+" "+v.obs).toLowerCase().includes(q):v.data.startsWith(mes));
+  const q=$("#vBusca").value.toLowerCase().trim();
+  const L=D.vendas.filter(v=>q?(v.cliente+" "+v.obs).toLowerCase().includes(q):v.data.startsWith(MES)).reverse();
   const aMais=v=>r2(v.cobrado-v.pecas-v.servico);
   const s=L.reduce((t,v)=>(t.f+=v.cobrado,t.l+=v.lucro,t.t+=v.taxa,t.m+=aMais(v),t),{f:0,l:0,t:0,m:0});
-  $("#vResumo").innerHTML=`${L.length} vendas · Faturamento <b>${brl(s.f)}</b> · Lucro <b>${brl(s.l)}</b> · Cobrado a mais <b>${brl(s.m)}</b> · Taxas ${brl(s.t)}`+(q?" · busca em todos os meses":"");
+  $("#vListaTit").textContent=q?"Resultado da busca":"Vendas de "+nomeMes(MES).toLowerCase();
+  $("#vResumo").innerHTML=`${L.length} venda${L.length===1?"":"s"} · faturamento <b>${brl(s.f)}</b> · lucro <b>${brl(s.l)}</b>${s.m?` · cobrado a mais <b>${brl(s.m)}</b>`:""}${s.t?` · taxas ${brl(s.t)}`:""}`+(q?" · todos os meses":"");
   const celMais=v=>{const m=aMais(v),b=v.pecas+v.servico;if(!m)return`<td class="n muted">–</td>`;
-    return`<td class="n" style="color:${m>0?"var(--ok)":"var(--bad)"}">${m>0?"+":"−"}${brl(Math.abs(m))}${b?` <span class="muted">(${m>0?"+":"−"}${pct(Math.abs(m)/b)})</span>`:""}</td>`};
-  $("#tVendas").innerHTML=`<tr><th>Data</th><th>Cliente</th><th class="n">Peças</th><th class="n">Margem peças</th><th class="n">Serviço</th><th class="n">Cobrado</th><th class="n">Cobrado a mais</th><th>Pagamento</th><th class="n">Taxa</th><th class="n">Lucro</th><th></th></tr>`+
-    L.slice().reverse().map(v=>`<tr><td>${fmtData(v.data)}</td><td>${esc(v.cliente)}</td><td class="n">${brl(v.pecas)}</td><td class="n">${brl(v.descPecas)}</td><td class="n">${brl(v.servico)}</td><td class="n"><b>${brl(v.cobrado)}</b></td>${celMais(v)}<td>${esc(v.metodo)}</td><td class="n">${brl(v.taxa)}</td><td class="n">${brl(v.lucro)}</td>
-    <td><button class="btn sm sec2" onclick="editarVenda('${v.id}')">Editar</button> <button class="btn sm del" onclick="apagar('vendas','${v.id}')">✕</button></td></tr>`).join("");
-  // no tablet a tabela some e aparecem estes cartões
-  $("#vCards").innerHTML=L.slice().reverse().map(v=>{const m=aMais(v);return`<div class="vcard">
-    <div class="l1"><b>${esc(v.cliente)}</b><span class="muted">${fmtData(v.data)}</span></div>
-    <div class="l2"><span class="big">${brl(v.cobrado)}</span><span class="tag">${esc(v.metodo)}</span></div>
-    <div class="l3">Peças ${brl(v.pecas)} · Serviço ${brl(v.servico)}${m?` · ${m>0?"a mais":"a menos"} ${brl(Math.abs(m))}`:""}${v.taxa?` · Taxa cartão <span class="taxa">${brl(v.taxa)}</span>`:""} · Lucro <span class="lucro">${brl(v.lucro)}</span></div>
-    <div class="acts"><button class="btn sm sec2" onclick="editarVenda('${v.id}')">Editar</button><button class="btn sm del" onclick="apagar('vendas','${v.id}')">✕</button></div></div>`}).join("");
+    return`<td class="n" style="color:${m>0?"var(--ok)":"var(--bad)"}">${m>0?"+":"−"}${brl(Math.abs(m))}${b?` <span class="muted">(${pct(Math.abs(m)/b)})</span>`:""}</td>`};
+  $("#tVendas").innerHTML=`<tr><th>Data</th><th>Cliente</th><th class="n">Peças</th><th class="n">Ganho peças</th><th class="n">Serviço</th><th class="n">Cobrado</th><th class="n">A mais</th><th>Pagamento</th><th class="n">Taxa</th><th class="n">Lucro</th><th></th></tr>`+
+    L.map(v=>`<tr><td>${fmtData(v.data)}</td><td>${esc(v.cliente)}</td><td class="n">${brl(v.pecas)}</td><td class="n">${brl(v.descPecas)}</td><td class="n">${brl(v.servico)}</td><td class="n"><b>${brl(v.cobrado)}</b></td>${celMais(v)}<td>${esc(v.metodo)}</td><td class="n">${brl(v.taxa)}</td><td class="n lucro">${brl(v.lucro)}</td>
+    <td><button class="btn sm sec2" onclick="editarVenda('${v.id}')">Editar</button> <button class="btn sm del" aria-label="Apagar" onclick="apagar('vendas','${v.id}')">✕</button></td></tr>`).join("");
+  // no tablet a tabela some e aparece esta lista, separada por dia
+  const dias={};for(const v of L)(dias[v.data]??=[]).push(v);
+  $("#vCards").innerHTML=Object.entries(dias).map(([d,X])=>`<div class="dia"><span>${q?fmtData(d):fmtData(d).slice(0,5)}</span><span>${brl(X.reduce((t,v)=>t+v.cobrado,0))}</span></div>`+X.map(v=>itemVenda(v)).join("")).join("");
 }
-window.editarVenda=id=>{const v=D.vendas.find(x=>x.id===id);for(const k in v)if(fV[k])fV[k].value=v[k];cobradoManual=descManual=true;$("#vTitulo").textContent="Editando venda de "+v.cliente;calcVenda();window.scrollTo({top:0,behavior:"smooth"})};
-window.apagar=(col,id)=>{if(!confirm("Apagar este lançamento?"))return;D[col]=D[col].filter(x=>x.id!==id);salvar();render()};
-$("#vMes").oninput=renderVendas;$("#vBusca").oninput=renderVendas;
+window.editarVenda=id=>{const v=D.vendas.find(x=>x.id===id);if(!v)return;
+  irPara("vendas");limparVenda();for(const k in v)if(fV[k])fV[k].value=v[k];cobradoManual=descManual=true;$("#vMargemBox").hidden=!v.pecas&&!v.descPecas;$("#vTitulo").textContent="Editando venda de "+v.cliente;calcVenda()};
+window.apagar=(col,id)=>{const x=D[col].find(y=>y.id===id);if(!x||!confirm("Apagar este lançamento?"))return;
+  D[col]=D[col].filter(y=>y.id!==id);salvar();render();
+  toast("Lançamento apagado",()=>{if(!D[col].some(y=>y.id===id)){D[col].push(x);if(col==="vendas")D.vendas.sort((a,b)=>a.data.localeCompare(b.data))}})};
+$("#vBusca").oninput=renderVendas;
 
 /* ---------- despesas ---------- */
 // Despesa vale para o mês inteiro: a tela mostra só mês/ano e o arquivo guarda o dia 1 (AAAA-MM-01).
-const fD=$("#fDesp");
-const fmtMes=d=>d?`${MESES[+d.slice(5,7)-1]}/${d.slice(0,4)}`:"";
-function limparDesp(mes=hoje().slice(0,7)){fD.reset();fD.id.value="";fD.data.value=mes}
+const fD=$("#fDesp"), FIXAS=["MEI","INSS","Combustível"], MES_1A_DESP="2026-03"; // antes disso as planilhas não tinham despesas
+const despDoMes=m=>D.despesas.filter(d=>d.data.startsWith(m));
+function limparDesp(mes=MES){fD.reset();fD.id.value="";fD.data.value=mes;$("#dFormTit").textContent="Nova despesa"}
+function abrirDesp(cat){limparDesp();if(cat)fD.categoria.value=cat;$("#dFormCard").hidden=false;$("#dFormCard").scrollIntoView({block:"nearest"});fD.valor.focus()}
+window.abrirDesp=abrirDesp;
 fD.onsubmit=e=>{e.preventDefault();
   const d={id:fD.id.value||novoId("d"),data:fD.data.value+"-01",categoria:fD.categoria.value,descricao:fD.descricao.value.trim(),valor:r2(fD.valor.value)};
   const i=D.despesas.findIndex(x=>x.id===d.id);i>=0?D.despesas[i]=d:D.despesas.push(d);
-  $("#dMes").value=d.data.slice(0,7);salvar();limparDesp(d.data.slice(0,7));renderDesp(); // fica no mesmo mês para lançar a próxima
+  setMes(d.data.slice(0,7));salvar();limparDesp();$("#dFormCard").hidden=true;render();toast(`${d.categoria} de ${fmtMes(d.data)} salvo: ${brl(d.valor)}`);
 };
-$("#dCancelar").onclick=()=>limparDesp();
-$("#dCopiar").onclick=()=>{
-  const mes=$("#dMes").value;const [y,m]=mes.split("-").map(Number);const ant=new Date(y,m-2,1).toLocaleDateString("sv-SE").slice(0,7);
-  const fixas=D.despesas.filter(d=>d.data.startsWith(ant)&&["MEI","INSS","Combustível"].includes(d.categoria));
-  if(!fixas.length)return alert("Nenhuma despesa fixa em "+ant);
-  if(D.despesas.some(d=>d.data.startsWith(mes)&&["MEI","INSS","Combustível"].includes(d.categoria))&&!confirm("Este mês já tem despesas fixas. Copiar mesmo assim?"))return;
-  fixas.forEach(d=>D.despesas.push({...d,id:novoId("d"),data:mes+"-01"}));salvar();renderDesp();
-};
-window.editarDesp=id=>{const d=D.despesas.find(x=>x.id===id);for(const k in d)if(fD[k])fD[k].value=k==="data"?d[k].slice(0,7):d[k];window.scrollTo({top:0,behavior:"smooth"})};
-function renderDesp(){
-  const mes=$("#dMes").value, L=D.despesas.filter(d=>d.data.startsWith(mes));
-  const tot=L.reduce((s,d)=>s+d.valor,0);
-  $("#tDesp").innerHTML=`<tr><th>Mês</th><th>Categoria</th><th>Descrição</th><th class="n">Valor</th><th></th></tr>`+
-    L.map(d=>`<tr><td>${fmtMes(d.data)}</td><td>${esc(d.categoria)}</td><td>${esc(d.descricao)}</td><td class="n">${brl(d.valor)}</td><td><button class="btn sm sec2" onclick="editarDesp('${d.id}')">Editar</button> <button class="btn sm del" onclick="apagar('despesas','${d.id}')">✕</button></td></tr>`).join("")+
-    `<tr><th colspan="3">Total do mês</th><th class="n">${brl(tot)}</th><th></th></tr>`;
+$("#dNova").onclick=()=>abrirDesp();
+$("#dCancelar").onclick=()=>{limparDesp();$("#dFormCard").hidden=true};
+window.editarDesp=id=>{const d=D.despesas.find(x=>x.id===id);if(!d)return;irPara("despesas");abrirDesp();
+  for(const k in d)if(fD[k])fD[k].value=k==="data"?d[k].slice(0,7):d[k];$("#dFormTit").textContent="Editando "+d.categoria};
+// Última vez que uma despesa fixa foi lançada antes do mês (soma, se houver mais de uma).
+function ultimaFixa(cat,m){
+  const ms=D.despesas.filter(d=>d.categoria===cat&&d.data.slice(0,7)<m).map(d=>d.data.slice(0,7)).sort(), u=ms.at(-1);
+  return u?{mes:u,valor:r2(despDoMes(u).filter(d=>d.categoria===cat).reduce((s,d)=>s+d.valor,0))}:null;
 }
-$("#dMes").oninput=renderDesp;
+const fixasFaltando=m=>m<MES_1A_DESP||m>hoje().slice(0,7)?[]:FIXAS.filter(c=>!despDoMes(m).some(d=>d.categoria===c));
+const juntarNomes=L=>L.length>1?L.slice(0,-1).join(", ")+" e "+L.at(-1):L[0]||"";
+window.lancarFixas=cats=>{
+  const novas=cats.map(c=>({c,u:ultimaFixa(c,MES)})).filter(x=>x.u).map(x=>({id:novoId("d"),data:MES+"-01",categoria:x.c,descricao:"",valor:x.u.valor}));
+  if(!novas.length)return;
+  D.despesas.push(...novas);salvar();render();
+  toast(`${juntarNomes(novas.map(d=>d.categoria))} de ${fmtMes(MES)}: ${brl(novas.reduce((s,d)=>s+d.valor,0))}`,()=>{const ids=novas.map(d=>d.id);D.despesas=D.despesas.filter(d=>!ids.includes(d.id))});
+};
+// Faixa amarela no Início e no Fechamento. MEI e INSS têm valor fixo: dá para lançar daqui. Combustível varia: vai para Despesas.
+function avisoFaltam(alvo){
+  const f=fixasFaltando(MES), box=$(alvo);box.hidden=!f.length;if(!f.length)return;
+  const direto=f.every(c=>c!=="Combustível"&&ultimaFixa(c,MES));
+  const u=f.map(c=>[c,ultimaFixa(c,MES)]).filter(([,x])=>x).map(([c,x])=>`${c} ${brl(x.valor)} em ${MESES[+x.mes.slice(5)-1].toLowerCase()}`).join(" · ");
+  box.innerHTML=`${IC.al}<div><div class="b">${nomeMes(MES)} está sem ${juntarNomes(f)}</div><div style="font-size:.93rem">${alvo==="#fFalta"?"O dízimo ainda vai mudar quando você lançar. ":""}${u?"Último valor: "+u:""}</div></div>`+
+    (direto?`<button class="btn claro sm" onclick='lancarFixas(${JSON.stringify(f)})'>${f.length>1?"Lançar os dois":"Lançar "+f[0]}</button>`:`<button class="btn claro sm" onclick="irPara('despesas')">Ver despesas</button>`);
+}
+function renderDesp(){
+  const L=despDoMes(MES), soma=X=>X.reduce((s,d)=>s+d.valor,0), falta=fixasFaltando(MES);
+  $("#dTotTit").textContent=`Total de ${nomeMes(MES).toLowerCase()} de ${MES.slice(0,4)}`;$("#dTotal").textContent=brl(soma(L));
+  $("#dFaltam").innerHTML=falta.length?`<b style="color:var(--warn)">${falta.length>1?"faltam":"falta"} ${falta.length} de ${FIXAS.length}</b>`:L.length?"tudo lançado":"";
+  const acoes=d=>`<div class="row"><span class="cresce muted">${d.descricao?esc(d.descricao)+" · ":""}${brl(d.valor)}</span><button class="btn sm sec2" onclick="editarDesp('${d.id}')">Editar</button><button class="btn sm del" onclick="apagar('despesas','${d.id}')">Apagar</button></div>`;
+  $("#dFixas").innerHTML=FIXAS.map(c=>{const X=L.filter(d=>d.categoria===c), u=ultimaFixa(c,MES);
+    if(X.length)return`<details class="item"><summary class="li"><div class="av ck">${IC.ok}</div><div class="cresce"><div class="b">${c}</div><div class="muted">Lançado${X.length>1?` · ${X.length} lançamentos`:""} · toque para alterar</div></div><div class="fim b">${brl(soma(X))}</div></summary><div class="mais">${X.map(acoes).join("")}</div></details>`;
+    const pend=falta.includes(c);
+    return`<div class="li" style="flex-wrap:wrap"><div class="av${pend?" pd":""}">${pend?IC.al:"–"}</div><div class="cresce" style="flex-basis:10rem"><div class="b">${c}</div><div class="muted">${pend?"Falta lançar":"Sem lançamento"}${u?` · em ${fmtMes(u.mes).toLowerCase()} foi ${brl(u.valor)}`:""}</div></div>
+      <div class="botoes fim">${u?`<button class="btn sm sec2" onclick="lancarFixas(['${c}'])">Lançar ${brl(u.valor)}</button>`:""}<button class="btn sm neutro" onclick="abrirDesp('${c}')">${u?"Outro valor":"Lançar"}</button></div></div>`}).join("");
+  const O=L.filter(d=>!FIXAS.includes(d.categoria));
+  $("#dOutras").innerHTML=O.map(d=>`<details class="item"><summary class="li"><div class="cresce"><div class="b">${esc(d.categoria)}</div>${d.descricao?`<div class="muted">${esc(d.descricao)}</div>`:""}</div><div class="fim b">${brl(d.valor)}</div></summary><div class="mais" style="padding-left:0">${acoes(d)}</div></details>`).join("")||
+    `<p class="muted" style="padding-top:.6rem">Nenhuma em ${nomeMes(MES).toLowerCase()}. Ferramentas, peças para estoque e prejuízos aparecem aqui.</p>`;
+  const M=agregar();
+  barras("#dBars","#dLb",[-6,-5,-4,-3,-2,-1,0].map(n=>{const m=somaMes(MES,n);return{m,v:M[m]?.desp||0}}),v=>Math.round(v).toLocaleString("pt-BR"),true);
+}
 
 /* ---------- clientes ---------- */
 const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
 function porCliente(){
-  const c={};for(const v of D.vendas){const k=norm(v.cliente);const x=c[k]??={nome:v.cliente,n:0,fat:0,lucro:0,ult:"",prim:v.data};x.n++;x.fat+=v.cobrado;x.lucro+=v.lucro;if(v.data>x.ult){x.ult=v.data;x.nome=v.cliente}}
+  const c={};for(const v of D.vendas){const k=norm(v.cliente);const x=c[k]??={k,nome:v.cliente,n:0,fat:0,lucro:0,ult:"",prim:v.data};x.n++;x.fat+=v.cobrado;x.lucro+=v.lucro;if(v.data>x.ult){x.ult=v.data;x.nome=v.cliente}}
   return Object.values(c);
 }
-function renderClientes(){
-  const C=porCliente(), hj=new Date();
-  const dias=d=>Math.round((hj-new Date(d))/864e5);
-  $("#tTop").innerHTML=`<tr><th>Cliente</th><th class="n">Visitas</th><th class="n">Total gasto</th><th class="n">Lucro</th><th>Última</th></tr>`+
-    C.sort((a,b)=>b.fat-a.fat).slice(0,40).map(x=>`<tr><td>${esc(x.nome)}</td><td class="n">${x.n}</td><td class="n">${brl0(x.fat)}</td><td class="n">${brl0(x.lucro)}</td><td>${fmtData(x.ult)}</td></tr>`).join("");
-  const lim=+$("#cDias").value||180;
-  $("#tSumidos").innerHTML=`<tr><th>Cliente</th><th class="n">Visitas</th><th class="n">Total gasto</th><th>Última</th><th class="n">Dias</th></tr>`+
-    C.filter(x=>x.n>=2&&dias(x.ult)>lim&&dias(x.ult)<lim+730).sort((a,b)=>b.fat-a.fat).map(x=>`<tr><td>${esc(x.nome)}</td><td class="n">${x.n}</td><td class="n">${brl0(x.fat)}</td><td>${fmtData(x.ult)}</td><td class="n">${dias(x.ult)}</td></tr>`).join("");
-  const q=norm($("#cBusca").value||"");
-  if(q){const L=D.vendas.filter(v=>norm(v.cliente)===q);
-    $("#cHist").innerHTML=L.length?`<p>${L.length} visitas · total ${brl(L.reduce((s,v)=>s+v.cobrado,0))}</p><table><tr><th>Data</th><th class="n">Peças</th><th class="n">Serviço</th><th class="n">Cobrado</th><th>Pagamento</th><th>Obs</th></tr>`+
-      L.slice().reverse().map(v=>`<tr><td>${fmtData(v.data)}</td><td class="n">${brl(v.pecas)}</td><td class="n">${brl(v.servico)}</td><td class="n">${brl(v.cobrado)}</td><td>${esc(v.metodo)}</td><td>${esc(v.obs)}</td></tr>`).join("")+"</table>":`<p class="muted">Nenhuma venda para esse nome.</p>`}
+// Telefones: D.contatos = { "nome normalizado": "DDD + número, só dígitos" }
+const foneDe=k=>D.contatos?.[k]||"";
+const fmtFone=f=>f.replace(/^(\d{2})(\d{4,5})(\d{4})$/,"($1) $2-$3");
+function botaoZap(c){
+  const f=foneDe(c.k);if(!f)return`<button class="btn sm neutro" data-fone="${esc(c.k)}">+ Telefone</button>`;
+  const t=`Olá, ${c.nome}! Tudo bem? Aqui é da oficina. Faz um tempo que você não aparece; quer marcar uma revisão?`;
+  return`<a class="btn sm sec2" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/55${f}?text=${encodeURIComponent(t)}">${IC.msg}WhatsApp</a>`;
 }
+let maisClientes=false;
+function renderClientes(){
+  const C=porCliente().sort((a,b)=>b.fat-a.fat), hj=new Date(hoje()), dias=d=>Math.round((hj-new Date(d))/864e5);
+  const linha=(c,fim)=>`<div class="li" style="flex-wrap:wrap"><div class="av">${esc(iniciais(c.nome))}</div><div class="cresce" style="flex-basis:9rem;cursor:pointer" data-cli="${esc(c.nome)}"><div class="b">${esc(c.nome)}</div><div class="muted">${c.n} visita${c.n>1?"s":""} · última ${fmtData(c.ult)}</div></div><div class="fim row" style="flex-wrap:nowrap">${fim}</div></div>`;
+  const lim=+$("#cDias").value||180, S=C.filter(x=>x.n>=2&&dias(x.ult)>lim&&dias(x.ult)<lim+730);
+  $("#cSumidos").innerHTML=S.slice(0,30).map(c=>linha(c,`<span class="muted">há ${dias(c.ult)} dias</span>${botaoZap(c)}`)).join("")||`<p class="muted" style="padding-top:.6rem">Ninguém nessa situação.</p>`;
+  $("#cTop").innerHTML=C.slice(0,maisClientes?40:8).map(c=>linha(c,`<span class="b">${brl0(c.fat)}</span>`)).join("");
+  $("#cMais").hidden=maisClientes||C.length<=8;
+  const q=norm($("#cBusca").value||""), box=$("#cHist");box.hidden=!q;if(!q)return;
+  const c=C.find(x=>x.k===q);
+  if(!c){const A=C.filter(x=>x.k.includes(q)).slice(0,8);
+    box.innerHTML=A.length?`<div class="lista">${A.map(x=>linha(x,`<span class="b">${brl0(x.fat)}</span>`)).join("")}</div>`:`<p class="muted">Nenhum cliente com esse nome.</p>`;return}
+  const L=D.vendas.filter(v=>norm(v.cliente)===q).reverse(), f=foneDe(q);
+  box.innerHTML=`<div class="row entre"><div><h2>${esc(c.nome)}</h2><div class="muted">${c.n} visitas · total ${brl(c.fat)} · lucro ${brl(c.lucro)}${f?" · "+fmtFone(f):""}</div></div><div class="botoes">${botaoZap(c)}${f?`<button class="btn sm neutro" data-fone="${esc(q)}">Alterar telefone</button>`:""}</div></div>
+    <div class="scroll"><table><tr><th>Data</th><th class="n">Peças</th><th class="n">Serviço</th><th class="n">Cobrado</th><th>Pagamento</th><th>Obs</th></tr>${L.map(v=>`<tr><td>${fmtData(v.data)}</td><td class="n">${brl(v.pecas)}</td><td class="n">${brl(v.servico)}</td><td class="n">${brl(v.cobrado)}</td><td>${esc(v.metodo)}</td><td>${esc(v.obs)}</td></tr>`).join("")}</table></div>`;
+}
+$("#s-clientes").addEventListener("click",e=>{
+  const cli=e.target.closest("[data-cli]"), fone=e.target.closest("[data-fone]");
+  if(cli){$("#cBusca").value=cli.dataset.cli;renderClientes();scrollTo({top:0,behavior:"smooth"})}
+  if(fone){const k=fone.dataset.fone, r=prompt("Telefone com DDD (vazio apaga):",fmtFone(foneDe(k)));if(r===null)return;
+    let n=r.replace(/\D/g,"").replace(/^0+/,"");if(n.length>11&&n.startsWith("55"))n=n.slice(2);
+    if(n&&n.length!==10&&n.length!==11)return alert("Digite o DDD e o número, por exemplo (11) 98765-4321.");
+    D.contatos={...D.contatos};if(n)D.contatos[k]=n;else delete D.contatos[k];salvar();renderClientes()}
+});
+$("#cMais").onclick=()=>{maisClientes=true;renderClientes()};
 $("#cDias").oninput=renderClientes;$("#cBusca").oninput=renderClientes;
 
 /* ---------- venda por voz (Gemini) ----------
@@ -1064,12 +1207,13 @@ $("#vVoz").onclick=()=>{
 };
 $("#vVozIr").onclick=()=>{if(!D.gemini?.chave){vozStatus("Cole a chave da Gemini em Config primeiro.",true);return}processarFrase($("#vVozTexto").value)};
 
-/* ---------- dízimo ---------- */
+/* ---------- fechamento (dízimo + o que fica) ---------- */
 const NDIZ=4;
-// Conta: entradas (Oficina + Aluguel + outras) − despesas do mês = base; dízimo = 10% da base.
-// Mês sem dízimo lançado = automático: Oficina = lucro das vendas do mês; Aluguel = o do último mês lançado.
+// Conta: entradas (Oficina + Aluguel + outras) − despesas do mês = base; dízimo = 10% da base; fica = base − dízimo.
+// D.dizimos["AAAA-MM"] = {itens:[...], dado: valor entregue (só existe depois de "Marcar como dado")}
+// Mês sem registro = automático: Oficina = lucro das vendas do mês; Aluguel = o do último mês lançado.
 // Um item com auto:true acompanha o lucro sozinho; digitar um valor desliga o automático.
-// Excluir grava o mês com a lista vazia (não volta a ser automático).
+// "Mês sem dízimo" grava a lista vazia (não volta a ser automático).
 let _M=null; const MM=()=>_M??=agregar();
 const lucroMes=m=>r2(MM()[m]?.lucro||0), despMes=m=>r2(MM()[m]?.desp||0);
 const ehAluguel=x=>norm(x.nome||"")==="aluguel";
@@ -1083,106 +1227,87 @@ function dizMes(m){
   const z=rec?rec.itens:[{nome:"Oficina",auto:true},...(al?[{nome:"Aluguel",valor:al}]:[])];
   return Array.from({length:NDIZ},(_,i)=>{const x=z[i]||{};return{nome:x.nome||"",auto:!!x.auto,valor:x.auto?lucroMes(m):(x.valor||0)}});
 }
-function contaDizimo(m,it=dizMes(m)){
-  const excluido=D.dizimos[m]&&!it.some(x=>x.nome||x.valor||x.auto);
-  const entradas=r2(it.reduce((s,x)=>s+(+x.valor||0),0)), desp=excluido?0:despMes(m), base=r2(entradas-desp);
-  const diz=r2(Math.max(0,base)*0.1); // mês no prejuízo não tem dízimo
-  return{entradas,desp,base,diz};
+const semDizimo=m=>!!D.dizimos[m]&&!D.dizimos[m].itens.length;
+const itensConta=m=>semDizimo(m)?[{nome:"Oficina",auto:true,valor:lucroMes(m)}]:dizMes(m).filter(x=>x.nome||x.valor||x.auto);
+function contaDizimo(m,it=itensConta(m)){
+  const excluido=semDizimo(m), entradas=r2(it.reduce((s,x)=>s+(+x.valor||0),0)), desp=despMes(m), base=r2(entradas-desp);
+  const diz=excluido?0:r2(Math.max(0,base)*0.1); // mês no prejuízo não tem dízimo
+  return{entradas,desp,base,diz,fica:r2(base-(D.dizimos[m]?.dado??diz)),excluido};
 }
 const dizimoDe=m=>contaDizimo(m).diz;
 const mesesComDados=()=>[...new Set([...Object.keys(MM()),...Object.keys(D.dizimos)])].sort();
-function gravarDiz(mes,it){D.dizimos[mes]={itens:it.filter(x=>x.nome||x.valor||x.auto).map(x=>x.auto?{nome:x.nome,auto:true}:{nome:x.nome,valor:x.valor})};salvar()}
-function renderDizimo(){
-  const mes=$("#zMes").value, it=dizMes(mes), rec=D.dizimos[mes];
-  const lin=(cls,l,id)=>`<tr class="${cls}"><td>${l}</td><td class="n" id="${id}"></td></tr>`;
-  $("#tDiz").innerHTML=`<tr><th>Dinheiro que entrou</th><th class="n">Valor (R$)</th></tr>`+
-    it.map((x,i)=>`<tr><td><input data-i="${i}" data-k="nome" value="${esc(x.nome)}" placeholder="Outra entrada" aria-label="Descrição da entrada ${i+1}"></td>
-      <td class="n">${i===0?`<label style="flex-direction:row;align-items:center;gap:4px;display:inline-flex;margin-right:6px" title="Usa o lucro das vendas do mês e acompanha as alterações"><input type="checkbox" id="zAuto" ${x.auto?"checked":""}>auto</label>`:""}<input data-i="${i}" data-k="valor" type="number" step="0.01" min="0" value="${x.valor||""}" ${x.auto?"disabled":""} aria-label="Valor da entrada ${i+1}" style="width:130px;text-align:right"></td></tr>`).join("")+
-    lin("parcial","Total que entrou","zEnt")+
-    lin("sub",`− Despesas do mês <a href="#" onclick="abrirMes('despesas','${mes}');return false" style="font-size:.857rem">ver</a>`,"zDesp")+
-    lin("parcial","Total − despesas","zBase")+
-    lin("final","Dízimo a dar (10%)","zDiz");
-  $("#zLucro").innerHTML=(!rec?"Preenchido automaticamente: Oficina é o lucro das vendas do mês"+(it.some(ehAluguel)?" e Aluguel é o do último mês lançado":"")+". Pode alterar à mão. ":rec.itens.length?"":"O dízimo deste mês foi excluído. ")+
-    `<button class="btn sm sec2" id="zCopiar">Copiar valores do mês anterior</button> <button class="btn sm sec2" id="zReset">Voltar ao automático</button> <button class="btn sm del" id="zExcluir">Excluir dízimo do mês</button>`;
-  $("#zAuto").onchange=e=>{it[0].auto=e.target.checked;if(it[0].auto&&!it[0].nome)it[0].nome="Oficina";if(!it[0].auto)it[0].valor=lucroMes(mes);gravarDiz(mes,it);renderDizimo()};
-  $("#zReset").onclick=()=>{delete D.dizimos[mes];salvar();renderDizimo()};
-  $("#zExcluir").onclick=()=>excluirDizimo(mes);
-  $("#zCopiar").onclick=()=>copiarDizimo(mes);
-  totaisDizimo(mes,it);renderDizHist();
+function gravarDiz(mes,it){const dado=D.dizimos[mes]?.dado;
+  D.dizimos[mes]={itens:it.filter(x=>x.nome||x.valor||x.auto).map(x=>x.auto?{nome:x.nome,auto:true}:{nome:x.nome,valor:x.valor}),...(dado!=null?{dado}:{})};salvar()}
+
+function linhaItem(x,i){
+  const auto=i===0?`<label title="Usa o lucro das vendas do mês e acompanha as alterações"><input type="checkbox" class="auto" ${x.auto?"checked":""}>auto</label>`:"";
+  return x.auto?`<div class="cl" data-nome="${esc(x.nome||"Oficina")}"><span class="cresce">${esc(x.nome||"Oficina")} <span class="muted">lucro das vendas</span></span>${auto}<b>${brl(x.valor)}</b></div>`
+    :`<div class="cl"><input class="nome" value="${esc(x.nome)}" placeholder="Nome da entrada" aria-label="Nome da entrada">${auto}<input class="valor" type="number" inputmode="decimal" step="0.01" min="0" value="${x.valor||""}" placeholder="0,00" aria-label="Valor de ${esc(x.nome||"entrada")}"></div>`;
 }
-// Copia do mês anterior só os valores que não são automáticos (ex.: Aluguel); a Oficina continua automática.
-function copiarDizimo(mes){
-  const [y,m]=mes.split("-").map(Number), ant=new Date(y,m-2,1).toLocaleDateString("sv-SE").slice(0,7);
-  const copiar=dizMes(ant).filter(x=>!x.auto&&(x.nome||x.valor));
-  if(!copiar.length)return alert(`Não há valores para copiar em ${MESES[+ant.slice(5)-1]}/${ant.slice(0,4)}.`);
-  const atual=dizMes(mes), auto=atual.filter(x=>x.auto), outros=atual.filter(x=>!x.auto&&(x.nome||x.valor));
-  if(D.dizimos[mes]&&outros.length&&!confirm("Este mês já tem valores lançados. Substituir pelos do mês anterior?"))return;
-  gravarDiz(mes,[...auto,...copiar].slice(0,NDIZ));renderDizimo();
+function renderFechamento(){
+  avisoFaltam("#fFalta");
+  $("#zItens").innerHTML=itensConta(MES).map(linhaItem).join("");
+  $("#zOutra").hidden=semDizimo(MES)||$("#zItens").children.length>=NDIZ;
+  $("#zItens").querySelectorAll("input").forEach(x=>x.disabled=semDizimo(MES));
+  totaisFechamento();
 }
-function excluirDizimo(mes){if(!confirm(`Excluir o dízimo de ${MESES[+mes.slice(5)-1]}/${mes.slice(0,4)}?`))return;D.dizimos[mes]={itens:[]};salvar();render()}
-function totaisDizimo(mes,it){const c=contaDizimo(mes,it);
-  $("#zEnt").textContent=brl(c.entradas);$("#zDesp").textContent=brl(c.desp);$("#zBase").textContent=brl(c.base);$("#zDiz").textContent=brl(c.diz)}
-$("#tDiz").addEventListener("input",e=>{
-  const el=e.target;if(!el.dataset.k)return;
-  const mes=$("#zMes").value, it=dizMes(mes);
-  it[el.dataset.i][el.dataset.k]=el.dataset.k==="valor"?r2(el.value):el.value.trim();
-  gravarDiz(mes,it);totaisDizimo(mes,it);renderDizHist();
+// Lê as linhas da tela (assim apagar uma linha do meio não embaralha as outras enquanto se digita).
+const lerItens=()=>[...$("#zItens").children].map(r=>r.querySelector(".auto")?.checked
+  ?{nome:r.dataset.nome||"Oficina",auto:true,valor:lucroMes(MES)}
+  :{nome:r.querySelector(".nome")?.value.trim()??r.dataset.nome,auto:false,valor:r2(r.querySelector(".valor")?.value??lucroMes(MES))});
+$("#zItens").addEventListener("input",e=>{
+  if(e.target.classList.contains("auto")){const it=lerItens();if(!e.target.checked)it[0].valor=lucroMes(MES);gravarDiz(MES,it);renderFechamento();return}
+  gravarDiz(MES,lerItens());totaisFechamento();
 });
-function renderDizHist(){
-  const ms=mesesComDados().reverse(), C={}, A={};
-  ms.forEach(m=>{const c=C[m]=contaDizimo(m),t=A[m.slice(0,4)]??={entradas:0,desp:0,base:0,diz:0};for(const k in t)t[k]+=c[k]});
-  const cels=(c,tag)=>`<${tag} class="n">${brl(c.entradas)}</${tag}><${tag} class="n">${c.desp?brl(c.desp):"–"}</${tag}><${tag} class="n">${brl(c.base)}</${tag}>`;
-  let ano=null,h=`<tr><th>Mês</th><th class="n">Dízimo (10%)</th><th>Entradas</th><th class="n">Total que entrou</th><th class="n">Despesas</th><th class="n">Total − despesas</th></tr>`;
+$("#zOutra").onclick=()=>{$("#zItens").insertAdjacentHTML("beforeend",linhaItem({nome:"",valor:0},$("#zItens").children.length));$("#zItens").lastElementChild.querySelector(".nome").focus();$("#zOutra").hidden=$("#zItens").children.length>=NDIZ};
+$("#zVerDesp").onclick=()=>irPara("despesas");
+function totaisFechamento(){
+  const c=contaDizimo(MES), dado=D.dizimos[MES]?.dado, foi=dado!=null, dif=foi?r2(c.diz-dado):0;
+  $("#zDesp").textContent=c.desp?"− "+brl(c.desp):brl(0);$("#zBase").textContent=brl(c.base);
+  $("#zDizTit").textContent=foi?"✓ Dízimo dado":c.excluido?"Mês sem dízimo":"Dízimo a dar (10%)";
+  $("#zDiz").textContent=brl(foi?dado:c.diz);
+  $("#zDizObs").textContent=dif?`A conta mudou depois: agora são ${brl(c.diz)} (${dif>0?"faltam":"passou"} ${brl(Math.abs(dif))}).`:"";
+  $("#dizCard").classList.toggle("dado",foi);
+  const b=$("#zDado");b.className="btn"+(foi||c.excluido?" neutro":"");b.textContent=foi?"Desmarcar":c.excluido?"Voltar a calcular":"Marcar como dado";b.hidden=!foi&&!c.excluido&&!c.diz;
+  $("#zFica").textContent=brl(c.fica);$("#zFica").className="medio "+(c.fica<0?"down":"up");
+  $("#zReset").hidden=!D.dizimos[MES];$("#zExcluir").hidden=c.excluido;
+  renderMeses();
+}
+$("#zDado").onclick=()=>{
+  if(semDizimo(MES))return voltarAutomatico();
+  const mes=MES, antes=D.dizimos[mes], foi=antes?.dado!=null, valor=contaDizimo(mes).diz;
+  if(foi){const {dado,...r}=antes;D.dizimos[mes]=r}
+  else{gravarDiz(mes,dizMes(mes));D.dizimos[mes].dado=valor}
+  salvar();renderFechamento();
+  toast(foi?"Dízimo desmarcado":`Dízimo de ${fmtMes(mes)} marcado: ${brl(valor)}`,()=>{if(antes)D.dizimos[mes]=antes;else delete D.dizimos[mes]});
+};
+function voltarAutomatico(){const dado=D.dizimos[MES]?.dado;delete D.dizimos[MES];if(dado!=null){gravarDiz(MES,dizMes(MES));D.dizimos[MES].dado=dado}salvar();renderFechamento()}
+$("#zReset").onclick=voltarAutomatico;
+$("#zExcluir").onclick=()=>{if(!confirm(`Deixar ${fmtMes(MES)} sem dízimo?`))return;const mes=MES,antes=D.dizimos[mes];D.dizimos[mes]={itens:[]};salvar();renderFechamento();
+  toast(`${fmtMes(mes)} ficou sem dízimo`,()=>{if(antes)D.dizimos[mes]=antes;else delete D.dizimos[mes]})};
+// Copia do mês anterior só os valores que não são automáticos (ex.: Aluguel); a Oficina continua automática.
+$("#zCopiar").onclick=()=>{
+  const ant=somaMes(MES,-1), copiar=dizMes(ant).filter(x=>!x.auto&&(x.nome||x.valor));
+  if(!copiar.length)return alert(`Não há valores para copiar em ${fmtMes(ant)}.`);
+  const atual=dizMes(MES), auto=atual.filter(x=>x.auto), outros=atual.filter(x=>!x.auto&&(x.nome||x.valor));
+  if(D.dizimos[MES]&&outros.length&&!confirm("Este mês já tem valores lançados. Substituir pelos do mês anterior?"))return;
+  gravarDiz(MES,[...auto,...copiar].slice(0,NDIZ));renderFechamento();toast("Valores copiados de "+fmtMes(ant));
+};
+function renderMeses(){
+  const ano=MES.slice(0,4), ms=mesesComDados().reverse(), C={}, A={};
+  ms.forEach(m=>{const c=C[m]=contaDizimo(m),t=A[m.slice(0,4)]??={entradas:0,desp:0,base:0,diz:0,fica:0};for(const k in t)t[k]+=c[k]});
+  $("#zAnoTit").textContent="Meses de "+ano;
+  $("#zMeses").innerHTML=ms.filter(m=>m.startsWith(ano)&&m!==MES).map(m=>{const c=C[m],dado=D.dizimos[m]?.dado;
+    return`<button type="button" class="li" onclick="irPara('fechamento','${m}')"><span class="b" style="width:6.2rem">${fmtMes(m)}</span><span class="cresce muted">dízimo <b style="color:var(--txt)">${brl(dado??c.diz)}</b>${dado!=null?' <span class="lucro b">✓ dado</span>':""}</span><span class="muted fim">ficou ${brl(c.fica)}</span></button>`}).join("")||`<p class="muted" style="padding-top:.6rem">Nenhum outro mês em ${ano}.</p>`;
+  const cels=(c,tag)=>`<${tag} class="n">${brl(c.entradas)}</${tag}><${tag} class="n">${c.desp?brl(c.desp):"–"}</${tag}><${tag} class="n">${brl(c.base)}</${tag}><${tag} class="n">${brl(c.fica)}</${tag}>`;
+  let a0=null,h=`<tr><th>Mês</th><th class="n">Dízimo (10%)</th><th>Entradas</th><th class="n">Total que entrou</th><th class="n">Despesas</th><th class="n">Total − despesas</th><th class="n">Ficou</th></tr>`;
   ms.forEach(m=>{const a=m.slice(0,4);
-    if(a!==ano){ano=a;h+=`<tr><th>${a}</th><th class="n">${brl(A[a].diz)}</th><th></th>${cels(A[a],"th")}</tr>`}
-    h+=`<tr style="cursor:pointer" onclick="$('#zMes').value='${m}';renderDizimo();scrollTo({top:0,behavior:'smooth'})"><td>${MESES[+m.slice(5)-1]}/${a}</td><td class="n"><b>${brl(C[m].diz)}</b></td><td>${dizMes(m).filter(x=>x.valor).map(x=>`<span class="muted">${esc(x.nome)}</span> ${brl(x.valor)}`).join(" · ")||"–"}</td>${cels(C[m],"td")}</tr>`});
+    if(a!==a0){a0=a;h+=`<tr><th>${a}</th><th class="n">${brl(A[a].diz)}</th><th></th>${cels(A[a],"th")}</tr>`}
+    h+=`<tr style="cursor:pointer" onclick="irPara('fechamento','${m}')"><td>${fmtMes(m)}</td><td class="n"><b>${brl(C[m].diz)}</b>${D.dizimos[m]?.dado!=null?' <span class="lucro">✓</span>':""}</td><td>${itensConta(m).filter(x=>x.valor).map(x=>`<span class="muted">${esc(x.nome)}</span> ${brl(x.valor)}`).join(" · ")||"–"}</td>${cels(C[m],"td")}</tr>`});
   $("#tDizHist").innerHTML=h;
 }
-$("#zMes").oninput=renderDizimo;
-
-/* ---------- resumo ---------- */
-// lucro das vendas − despesas − dízimo = lucro líquido
-function resumoMes(M,mes){
-  const x=M[mes]||{lucro:0,desp:0,n:0};
-  const diz=dizimoDe(mes);
-  return{lucro:x.lucro,desp:x.desp,diz,aposDesp:x.lucro-x.desp,liquido:x.lucro-x.desp-diz,n:x.n};
-}
-function renderResumo(){
-  const M=agregar(), mes=$("#rMes").value, r=resumoMes(M,mes);
-  const lin=(cls,l,v)=>`<tr class="${cls}"><td>${l}</td><td class="n">${brl(v)}</td></tr>`;
-  $("#tResumo").innerHTML=
-    lin("","Lucro da oficina",r.lucro)+
-    lin("sub","− Despesas",-r.desp)+
-    lin("parcial","Lucro oficina − despesas",r.aposDesp)+
-    lin("sub","− Dízimo",-r.diz)+
-    lin("parcial","Lucro oficina − despesas − dízimo",r.liquido)+
-    `<tr class="final"><td>Lucro líquido</td><td class="n" style="color:${r.liquido<0?"var(--bad)":"var(--ok)"}">${brl(r.liquido)}</td></tr>`;
-  const avisos=[];
-  if(!r.n)avisos.push("Nenhuma venda neste mês.");
-  if(!r.desp)avisos.push("Nenhuma despesa lançada neste mês.");
-  if(!r.diz)avisos.push("Nenhum dízimo lançado neste mês (aba Dízimo).");
-  $("#rObs").textContent=avisos.join(" ");
-  // tabela do ano
-  const sel=$("#rAno");
-  if(!sel.options.length){anos().forEach(a=>sel.add(new Option(a,a)));sel.value=mes.slice(0,4);sel.onchange=renderResumo}
-  const ano=sel.value, t={lucro:0,desp:0,aposDesp:0,diz:0,liquido:0};
-  let h=`<tr><th>Mês</th><th class="n">Lucro oficina</th><th class="n">Despesas</th><th class="n">Lucro − despesas</th><th class="n">Dízimo</th><th class="n">Lucro líquido</th><th></th></tr>`;
-  MESES.forEach((n,i)=>{const m=`${ano}-${String(i+1).padStart(2,"0")}`;if(!M[m]&&!D.dizimos[m])return;
-    const x=resumoMes(M,m);for(const k in t)t[k]+=x[k];
-    const auto=dizMes(m)[0].auto;
-    h+=`<tr><td style="cursor:pointer" onclick="$('#rMes').value='${m}';renderResumo();scrollTo({top:0,behavior:'smooth'})">${n}/${ano}</td><td class="n">${brl(x.lucro)}</td>
-      <td class="n"><a href="#" onclick="abrirMes('despesas','${m}');return false" title="Editar despesas">${x.desp?brl(x.desp):"–"}</a></td><td class="n">${brl(x.aposDesp)}</td>
-      <td class="n">${x.diz?brl(x.diz):"–"}${auto&&x.diz?' <span class="muted" title="Calculado sozinho: 10% de (oficina + aluguel − despesas)">auto</span>':""}</td><td class="n"><b>${brl(x.liquido)}</b></td>
-      <td><button class="btn sm sec2" onclick="abrirMes('dizimo','${m}')">Editar dízimo</button> <button class="btn sm del" onclick="excluirDizimo('${m}')" title="Excluir dízimo do mês">✕</button></td></tr>`});
-  h+=`<tr><th>Total ${ano}</th><th class="n">${brl(t.lucro)}</th><th class="n">${brl(t.desp)}</th><th class="n">${brl(t.aposDesp)}</th><th class="n">${brl(t.diz)}</th><th class="n">${brl(t.liquido)}</th><th></th></tr>`;
-  $("#tResumoAno").innerHTML=h;
-}
-$("#rMes").oninput=()=>{$("#rAno").value=$("#rMes").value.slice(0,4);renderResumo()};
-window.abrirMes=(aba,m)=>{({dizimo:"#zMes",despesas:"#dMes"})[aba]&&($(({dizimo:"#zMes",despesas:"#dMes"})[aba]).value=m);
-  document.querySelector(`#nav [data-s=${aba}]`).click();scrollTo({top:0,behavior:"smooth"})};
 
 /* ---------- Excel do mês ---------- */
-const MESES_EXT=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
 function planilha(linhas,larguras,colsMoeda=[],colsPct=[]){
   const ws=XLSX.utils.aoa_to_sheet(linhas);
   ws["!cols"]=larguras.map(w=>({wch:w}));
@@ -1192,13 +1317,13 @@ function planilha(linhas,larguras,colsMoeda=[],colsPct=[]){
   return ws;
 }
 function montarExcel(mes){
-  const [ano,m]=mes.split("-"), nomeMes=MESES_EXT[+m-1];
+  const [ano,m]=mes.split("-"), nomeM=MESES_EXT[+m-1];
   const V=D.vendas.filter(v=>v.data.startsWith(mes)), De=D.despesas.filter(d=>d.data.startsWith(mes));
   const dataBR=s=>{const [y,mm,dd]=s.split("-").map(Number);return (Date.UTC(y,mm-1,dd)-Date.UTC(1899,11,30))/864e5};// número de série do Excel, sem fuso horário
   const wb=XLSX.utils.book_new();
   const s=V.reduce((t,v)=>(t.f+=v.cobrado,t.l+=v.lucro,t.t+=v.taxa,t.s+=v.servico,t.p+=v.pecas,t.d+=v.descPecas,t),{f:0,l:0,t:0,s:0,p:0,d:0});
   // Caixa: mesmo layout das planilhas antigas
-  const caixa=[[`${nomeMes} ${ano}`],["Cliente","Data","Margem em Peças (ganho)","Venda Peças","Serviço","Valor Cobrado","Metodo de Pagamento","Porcentagem","Taxa","Lucro","Obs"],
+  const caixa=[[`${nomeM} ${ano}`],["Cliente","Data","Margem em Peças (ganho)","Venda Peças","Serviço","Valor Cobrado","Metodo de Pagamento","Porcentagem","Taxa","Lucro","Obs"],
     ...V.map(v=>[v.cliente,dataBR(v.data),v.descPecas,v.pecas,v.servico,v.cobrado,v.metodo,D.taxas[v.metodo]??0,v.taxa,v.lucro,v.obs]),
     [],["TOTAL","",s.d,s.p,s.s,s.f,"","",s.t,s.l,""]];
   const wC=planilha(caixa,[18,11,12,12,12,13,16,11,11,12,30],[2,3,4,5,8,9],[7]);
@@ -1206,25 +1331,25 @@ function montarExcel(mes){
   XLSX.utils.book_append_sheet(wb,wC,"Caixa");
   const td=De.reduce((t,d)=>t+d.valor,0);
   XLSX.utils.book_append_sheet(wb,planilha([["Mês","Categoria","Descrição","Valor"],...De.map(d=>[fmtMes(d.data),d.categoria,d.descricao,d.valor]),[],["TOTAL","","",td]],[11,22,30,13],[3]),"Despesas");
-  const it=dizMes(mes).filter(x=>x.nome||x.valor), cz=contaDizimo(mes);
+  const it=itensConta(mes), cz=contaDizimo(mes);
   XLSX.utils.book_append_sheet(wb,planilha([["Dinheiro que entrou","Valor"],...it.map(x=>[x.nome,x.valor]),[],["Total que entrou",cz.entradas],["Despesas do mês",-cz.desp],["Total − despesas",cz.base],["Dízimo a dar (10%)",cz.diz]],[26,14],[1]),"Dízimo");
-  XLSX.utils.book_append_sheet(wb,planilha([[`Resumo ${nomeMes} ${ano}`,""],["Faturamento",s.f],["Serviço",s.s],["Peças",s.p],["Taxas de cartão",s.t],["Lucro das vendas",s.l],
+  XLSX.utils.book_append_sheet(wb,planilha([[`Resumo ${nomeM} ${ano}`,""],["Faturamento",s.f],["Serviço",s.s],["Peças",s.p],["Taxas de cartão",s.t],["Lucro das vendas",s.l],
     ["Despesas",td],["Lucro final",s.l-td],["Qtd. vendas",V.length],["Ticket médio",V.length?s.f/V.length:0],["Margem",s.f?s.l/s.f:0],["Dízimo (10%)",cz.diz],[],["Gerado pelo Painel da Oficina em "+new Date().toLocaleString("pt-BR"),""]],
     [28,16],[]),"Resumo");
   const wR=wb.Sheets.Resumo;for(let i=1;i<=11;i++){const c=wR[XLSX.utils.encode_cell({r:i,c:1})];if(c)c.z=i===8?"0":i===10?"0.0%":'"R$" #,##0.00'}
-  return {wb,nome:`${+m} - Mecanica Painel - ${nomeMes}.xlsx`,ano,n:V.length};
+  return {wb,nome:`${+m} - Mecanica Painel - ${nomeM}.xlsx`,ano,n:V.length};
 }
-$("#vTrocaPasta").onclick=async e=>{e.preventDefault();await IDB.set("pastaRaiz",null);status('No próximo Excel o painel vai pedir a pasta de novo: escolha "Mecanica".')};
+$("#vTrocaPasta").onclick=async e=>{e.preventDefault();await IDB.set("pastaRaiz",null);toast('No próximo Excel o painel vai pedir a pasta de novo: escolha "Mecanica".')};
 $("#vExcel").onclick=async()=>{
   if(!window.XLSX)return alert("Não foi possível carregar o gerador de Excel. Verifique a internet.");
-  const mes=$("#vMes").value;if(!mes)return alert("Escolha o mês.");
+  const mes=MES;
   const {wb,nome,ano,n}=montarExcel(mes);
   if(!n&&!confirm("Este mês não tem vendas. Gerar mesmo assim?"))return;
   if(!window.showDirectoryPicker){XLSX.writeFile(wb,nome);return}
   try{
     let raiz=await IDB.get("pastaRaiz");
     if(raiz&&await raiz.requestPermission({mode:"readwrite"})!=="granted")raiz=null;
-    if(!raiz){status('Escolha a pasta "Mecanica" (a que tem as pastas 2022, 2023…). Só é pedido uma vez.');
+    if(!raiz){toast('Escolha a pasta "Mecanica" (a que tem as pastas 2022, 2023…). Só é pedido uma vez.');
       raiz=await showDirectoryPicker({id:"mecanica",mode:"readwrite"})}
     // Escolheu a pasta de um ano (ex.: 2026) em vez da Mecanica: se for o ano certo, salva nela mesmo,
     // mas não guarda como pasta padrão (na próxima vez pergunta de novo).
@@ -1241,7 +1366,7 @@ $("#vExcel").onclick=async()=>{
     if(existe&&!confirm(`"${nome}" já existe em ${caminho}. Substituir pela versão atual?`))return;
     const fh=await pastaAno.getFileHandle(nome,{create:true}),w=await fh.createWritable();
     await w.write(XLSX.write(wb,{bookType:"xlsx",type:"array"}));await w.close();
-    status(`Excel salvo em ${caminho}\\${nome}`);
+    toast(`Excel salvo em ${caminho}\\${nome}`);
   }catch(e){if(e.name!=="AbortError")alert("Erro ao gerar o Excel: "+e.message)}
 };
 
@@ -1251,7 +1376,7 @@ const TAMANHOS=[["Pequena",.9],["Normal",1],["Grande",1.15],["Maior",1.3],["Muit
 // Muda só o tamanho base da letra (rem). Não usar CSS zoom: no Chrome do Android ele faz os gráficos crescerem além da tela.
 function aplicarFonte(z){document.documentElement.style.fontSize=(14*z)+"px";document.body.style.zoom="";LS.set("zoom",z);charts&&Object.values(charts).forEach(c=>c.resize?.())}
 function renderFonte(){const z=LS.get("zoom")||1;
-  $("#cfgFonte").innerHTML=TAMANHOS.map(([n,v])=>`<button class="btn ${v===z?"":"sec2"}" style="font-size:${14*v}px" onclick="aplicarFonte(${v});renderFonte()">${n}</button>`).join("")}
+  $("#cfgFonte").innerHTML=TAMANHOS.map(([n,v])=>`<button class="btn sm ${v===z?"":"sec2"}" style="font-size:${15*v}px" onclick="aplicarFonte(${v});renderFonte()">${n}</button>`).join("")}
 aplicarFonte(LS.get("zoom")||1);
 // Orientação de onde está o dados.json: só aparece até o arquivo ser aberto pela primeira vez neste aparelho.
 if(LS.get("jaAbriu"))document.querySelectorAll(".orienta").forEach(e=>e.remove());
@@ -1275,14 +1400,13 @@ $("#xJson").onclick=()=>baixar("dados-"+hoje()+".json",JSON.stringify(D,null,1),
 
 /* ---------- início ---------- */
 function iniciar(){
-  $("#gate").style.display="none";$("#app").style.display="";$("#gateMsg").textContent="";
+  mostrarApp(true);$("#gateMsg").textContent="";
   if(!fonte)status("aberto sem permissão de gravar",true);else mostrarSituacao();
   $("#selMetodo").innerHTML=Object.keys(D.taxas).map(k=>`<option>${esc(k)}</option>`).join("");
   $("#selCat").innerHTML=CATS.map(k=>`<option>${k}</option>`).join("");
   const mesAtual=hoje().slice(0,7);
   D.dizimos??={};
-  $("#vMes").value=mesAtual;$("#dMes").value=mesAtual;$("#zMes").value=mesAtual;$("#rMes").value=mesAtual;
-  limparDesp();
+  setMes(mesAtual);limparDesp();
   limparVenda();render();
 }
 function render(){
@@ -1291,7 +1415,7 @@ function render(){
   const nomes=[...new Map(D.vendas.map(v=>[norm(v.cliente),v.cliente])).values()].sort();
   $("#dlClientes").innerHTML=nomes.map(n=>`<option value="${esc(n)}">`).join("");
   const s=document.querySelector(".sec.on").id;
-  ({"s-geral":renderGeral,"s-vendas":renderVendas,"s-despesas":renderDesp,"s-clientes":renderClientes,"s-dizimo":renderDizimo,"s-resumo":renderResumo,"s-config":renderConfig})[s]();
+  ({"s-geral":renderGeral,"s-vendas":renderVendas,"s-despesas":renderDesp,"s-fechamento":renderFechamento,"s-clientes":renderClientes,"s-config":renderConfig})[s]();
 }
 </script>
 </body>

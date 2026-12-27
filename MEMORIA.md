@@ -70,7 +70,8 @@ O painel tem duas "fontes" com a mesma interface (`ler()`, `versao()`, `gravar(j
   "vendas": [ { "id", "data": "AAAA-MM-DD", "cliente", "pecas", "descPecas", "servico", "cobrado", "metodo", "taxa", "lucro", "obs" } ],
   "despesas": [ { "id", "data", "categoria", "descricao", "valor" } ],
   "pendencias": [ ... ],            // legado: a aba Pendências foi removida na 1.6.0; o painel não lê nem grava mais
-  "dizimos": { "AAAA-MM": { "itens": [ { "nome", "valor" } | { "nome", "auto": true } ] } },
+  "dizimos": { "AAAA-MM": { "itens": [ { "nome", "valor" } | { "nome", "auto": true } ], "dado": 915.11 } },   // "dado" só existe se foi marcado como entregue
+  "contatos": { "ze da silva": "11987654321" },   // opcional; nome normalizado (norm) → DDD + número
   "gemini": { "chave": "…", "modelo": "gemini-x.y-flash" }   // opcional
 }
 ```
@@ -85,21 +86,26 @@ O painel tem duas "fontes" com a mesma interface (`ler()`, `versao()`, `gravar(j
 - **Despesa vale para o mês inteiro** (desde 1.12.0): a tela pede só mês/ano e grava `data` com dia 1 (`AAAA-MM-01`); despesas antigas podem ter outro dia, que não é mostrado.
 - **Lucro final do mês** = soma dos lucros − despesas. Despesas por mês só existem de mar/2026 em diante.
 - **Dízimo** (desde 1.11.0): entradas do mês (até 4: Oficina, Aluguel, outras) − despesas do mês = base; **dízimo = 10% da base** (0 se a base for negativa). Tudo passa por `contaDizimo(mes)`. Item "Oficina" com `auto: true` = lucro das vendas, **sem** descontar despesas (elas são descontadas uma vez só, no total). Mês sem registro = automático: Oficina + Aluguel do último mês lançado (`aluguelAnterior`), só gravado quando algo é alterado. Excluir grava `itens: []`. "Copiar valores do mês anterior" copia só os itens não automáticos.
-- **Resumo**: lucro oficina − despesas − dízimo = lucro líquido.
+- **Fica para você** (Fechamento) = entradas (Oficina + Aluguel + outras) − despesas − dízimo. Até a 1.12.0 o Resumo não somava o aluguel.
+- **Dízimo dado**: grava em `dado` o valor entregue; se a conta mudar depois, a tela mostra a diferença e o "fica" usa o valor dado.
 - Nomes de clientes: primeira letra de cada palavra maiúscula (`nomeProprio`), exceto "da, de, do, das, dos, e".
 
-## Layout (desde 1.9.0)
+## Layout (desde 1.13.0)
 
-- Computador: menu no topo em uma linha, com ícones. Tablet/celular (até 900 px): **menu fixo embaixo** com ícone + nome, status "☁ Drive" numa etiqueta no canto superior.
-- Cartões com sombra, campos de 44 px, números da Visão geral com faixa colorida (azul faturamento, verde lucro, vermelho despesas/taxas).
-- Forma de pagamento em botões (`#vChips`): Pix, Dinheiro, Débito, Crédito + parcelas. O `select name="metodo"` continua escondido no formulário e é o que vale.
-- Vendas do mês: tabela no computador; no tablet a tabela some e aparecem cartões (`#vCards`).
-- **Voltar ao layout antigo:** o painel anterior está na tag git `v1.8.2-layout-antigo` (`git checkout v1.8.2-layout-antigo -- painel.html`) e em `Mecanica/Backup painel/painel-1.8.2-layout-antigo.html`. Ao voltar, aumentar a versão normalmente.
+- Aprovado por imagens "hoje × proposta" em 2026-12-27. Menu com 5 telas (`#nav`): em cima no computador, embaixo no tablet/celular (até 900 px). Config é o botão no topo (`#btnCfg`).
+- **Um mês só para todas as telas**: variável `MES`, trocada por `setMes()` no topo. Trocar de tela: `irPara(aba, mes?)`.
+- **Tudo em `rem`, inclusive larguras mínimas** (`auto-fit`/`minmax`): com px fixo, na letra "Maior" os botões Salvar/Limpar empilhavam e o mês ficava cortado. Ao mexer no visual, testar letra Normal, Maior e Muito grande em 360, 601 (Tab A7 Lite em pé, o aparelho da oficina), 800 e 1280 px.
+- Botões lado a lado ficam em `.botoes`. Itens de lista são `<details>`: tocar mostra Editar/Apagar. Vendas usa tabela no computador (`#tVendasBox`) e lista por dia no tablet (`#vCards`).
+- `toast(texto, desfazer?)`: aviso rápido embaixo; apagar e lançar despesa fixa têm "Desfazer".
+- **Voltar ao layout anterior:** `Mecanica/Backup painel/painel-1.12.0.html` (ou o commit da v1.12.0). Ao voltar, aumentar a versão normalmente.
 
-## Abas
+## Telas
 
-Visão geral (KPIs, gráficos mês/ano, mapa mês × ano, fechamento mensal) · Vendas (formulário, voz/Gemini, lista do mês, gerar Excel do mês) ·
-Despesas · Clientes (ranking, sumidos, histórico) · Dízimo · Resumo · Config (tamanho da letra, Gemini, margem padrão, taxas, exportar).
+- **Início** (`geral`): mês atual, aviso de despesas fixas faltando, atalhos, faturamento por mês, últimas vendas e "Análise do ano" (gráficos e tabelas, desenhados só quando aberta: `renderAnalise`).
+- **Vendas**: formulário com lucro sempre à vista, voz/Gemini, lista do mês, Excel do mês.
+- **Despesas**: fixas (`FIXAS`: MEI, INSS, Combustível) com lançamento em um toque pelo último valor, outras, total por mês.
+- **Fechamento**: junta os antigos Dízimo e Resumo. Conta do mês, dízimo (com "Marcar como dado") e o que fica.
+- **Clientes**: busca/histórico, "vale chamar de volta" com WhatsApp, melhores clientes. · **Config**.
 
 ## Venda por voz (Gemini)
 
@@ -149,3 +155,4 @@ Para testar a sincronização, usar dados inventados e trocar o `fetch` da pági
 | 1.11.0 | 2026-12-27 | Dízimo: mostra as entradas (Oficina + Aluguel), desconta as despesas do mês, calcula os 10% e mostra a sobra; Aluguel já vem preenchido com o do último mês e pode ser alterado; histórico e Excel no mesmo formato. Dízimo dos meses anteriores não mudou |
 | 1.11.1 | 2026-12-27 | Dízimo: sai a linha/coluna "Sobra" (o lucro líquido fica só no Resumo); "Dízimo a dar (10%)" em destaque no fim e logo depois do mês no histórico |
 | 1.12.0 | 2026-12-27 | Despesas: só mês e ano no lançamento, na lista, no Excel e no CSV; depois de salvar, o formulário continua no mesmo mês |
+| 1.13.0 | 2026-12-27 | Novo visual em todas as telas e menu de 5 itens; mês único no topo; aviso e lançamento rápido de MEI/INSS/combustível; Fechamento junta Dízimo e Resumo, soma o aluguel e marca o dízimo como dado; telefones e WhatsApp em Clientes; Desfazer ao apagar; corrige botões empilhados e mês cortado com letra Maior |
