@@ -44,7 +44,7 @@ nav button .ico{margin-right:4px}
   #tVendas{display:none}
   #s-vendas #vCards{display:grid}
   #tDiz input[data-k="nome"]{width:100%;min-width:0;box-sizing:border-box}
-  #tDiz input[data-k="valor"]{width:96px!important}
+  #tDiz input[data-k="valor"]{width:110px!important}
   #tDiz td,#tDiz th{padding:6px 4px}
 }
 main{max-width:1200px;margin:0 auto;padding:20px 16px}
@@ -82,6 +82,7 @@ input:focus,select:focus{outline:2px solid var(--acc2);border-color:var(--acc)}
 #vVoz.gravando{background:var(--bad);animation:pulsar 1s infinite}
 @keyframes pulsar{50%{opacity:.6}}
 table.resumo td{font-size:1.071rem;padding:9px 8px}
+#tDiz input[data-k="nome"]{width:100%;min-width:0}
 table.resumo tr.sub td{color:var(--bad)}
 table.resumo tr.parcial td{background:#f8fafc;font-weight:600}
 table.resumo tr.final td{font-size:1.286rem;font-weight:700;border-top:2px solid var(--txt);border-bottom:0}
@@ -308,9 +309,7 @@ table tr:nth-child(even) td{background:#f8fafc}
       <h2 style="margin:0">🙏 Dízimo do mês</h2>
       <label>Mês<input type="month" id="zMes"></label>
     </div>
-    <table id="tDiz">
-      <tr><th>Descrição</th><th class="n">Valor (R$)</th><th class="n">10%</th></tr>
-    </table>
+    <table id="tDiz" class="resumo"></table>
     <p class="muted" id="zLucro"></p>
     <p class="muted">Salva automaticamente ao digitar.</p>
   </div>
@@ -387,7 +386,7 @@ const hoje=()=>new Date().toLocaleDateString("sv-SE");
 const fmtData=d=>d?d.split("-").reverse().join("/"):"";
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.10.0";
+const VERSAO="1.11.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1064,34 +1063,50 @@ $("#vVozIr").onclick=()=>{if(!D.gemini?.chave){vozStatus("Cole a chave da Gemini
 
 /* ---------- dízimo ---------- */
 const NDIZ=4;
-// Mês sem dízimo lançado = automático: 1º valor "Oficina" = lucro − despesas do mês.
+// Conta: entradas (Oficina + Aluguel + outras) − despesas do mês = base; dízimo = 10% da base.
+// Mês sem dízimo lançado = automático: Oficina = lucro das vendas do mês; Aluguel = o do último mês lançado.
 // Um item com auto:true acompanha o lucro sozinho; digitar um valor desliga o automático.
 // Excluir grava o mês com a lista vazia (não volta a ser automático).
 let _M=null; const MM=()=>_M??=agregar();
-const lucroMenosDesp=m=>{const x=MM()[m];return x?r2(x.lucro-x.desp):0};
-function dizMes(m){
-  const rec=D.dizimos[m], z=rec?rec.itens:[{nome:"Oficina",auto:true}];
-  return Array.from({length:NDIZ},(_,i)=>{const x=z[i]||{};return{nome:x.nome||"",auto:!!x.auto,valor:x.auto?lucroMenosDesp(m):(x.valor||0)}});
+const lucroMes=m=>r2(MM()[m]?.lucro||0), despMes=m=>r2(MM()[m]?.desp||0);
+const ehAluguel=x=>norm(x.nome||"")==="aluguel";
+// Aluguel que já vem preenchido: o do mês lançado mais recente antes deste (0 se aquele mês não tinha).
+function aluguelAnterior(m){
+  const ant=Object.keys(D.dizimos).filter(k=>k<m&&D.dizimos[k].itens.length).sort().at(-1);
+  return ant?D.dizimos[ant].itens.find(ehAluguel)?.valor||0:0;
 }
-const dizimoDe=m=>r2(dizMes(m).reduce((s,x)=>s+x.valor,0)*0.1);
+function dizMes(m){
+  const rec=D.dizimos[m], al=rec?0:aluguelAnterior(m);
+  const z=rec?rec.itens:[{nome:"Oficina",auto:true},...(al?[{nome:"Aluguel",valor:al}]:[])];
+  return Array.from({length:NDIZ},(_,i)=>{const x=z[i]||{};return{nome:x.nome||"",auto:!!x.auto,valor:x.auto?lucroMes(m):(x.valor||0)}});
+}
+function contaDizimo(m,it=dizMes(m)){
+  const excluido=D.dizimos[m]&&!it.some(x=>x.nome||x.valor||x.auto);
+  const entradas=r2(it.reduce((s,x)=>s+(+x.valor||0),0)), desp=excluido?0:despMes(m), base=r2(entradas-desp);
+  const diz=r2(Math.max(0,base)*0.1); // mês no prejuízo não tem dízimo
+  return{entradas,desp,base,diz,sobra:r2(base-diz)};
+}
+const dizimoDe=m=>contaDizimo(m).diz;
 const mesesComDados=()=>[...new Set([...Object.keys(MM()),...Object.keys(D.dizimos)])].sort();
 function gravarDiz(mes,it){D.dizimos[mes]={itens:it.filter(x=>x.nome||x.valor||x.auto).map(x=>x.auto?{nome:x.nome,auto:true}:{nome:x.nome,valor:x.valor})};salvar()}
 function renderDizimo(){
   const mes=$("#zMes").value, it=dizMes(mes), rec=D.dizimos[mes];
-  $("#tDiz").innerHTML=`<tr><th>Descrição</th><th class="n">Valor (R$)</th><th class="n">10%</th></tr>`+
-    it.map((x,i)=>`<tr><td><input data-i="${i}" data-k="nome" value="${esc(x.nome)}" placeholder="Valor ${i+1}"></td>
-      <td class="n">${i===0?`<label style="flex-direction:row;align-items:center;gap:4px;display:inline-flex;margin-right:6px" title="Usa o lucro − despesas do mês e acompanha as alterações"><input type="checkbox" id="zAuto" ${x.auto?"checked":""}>auto</label>`:""}<input data-i="${i}" data-k="valor" type="number" step="0.01" min="0" value="${x.valor||""}" ${x.auto?"disabled":""} style="width:130px;text-align:right"></td>
-      <td class="n" id="z10-${i}">${brl(x.valor*0.1)}</td></tr>`).join("")+
-    `<tr><th>Total dos valores</th><th class="n" id="zTot"></th><th></th></tr>
-     <tr><th>Total do dízimo (10%)</th><th></th><th class="n" id="zTot10" style="font-size:1.143rem"></th></tr>`;
-  $("#zLucro").innerHTML=`Lucro da oficina − despesas neste mês: <b>${brl(lucroMenosDesp(mes))}</b>. `+
-    (!rec?"Este mês ainda não foi editado: o dízimo está no automático.":rec.itens.length?"":"O dízimo deste mês foi excluído.")+
-    ` <button class="btn sm sec2" id="zCopiar">Copiar valores do mês anterior</button> <button class="btn sm sec2" id="zReset">Voltar ao automático</button> <button class="btn sm del" id="zExcluir">Excluir dízimo do mês</button>`;
-  $("#zAuto").onchange=e=>{it[0].auto=e.target.checked;if(it[0].auto&&!it[0].nome)it[0].nome="Oficina";if(!it[0].auto)it[0].valor=lucroMenosDesp(mes);gravarDiz(mes,it);renderDizimo()};
+  const lin=(cls,l,id)=>`<tr class="${cls}"><td>${l}</td><td class="n" id="${id}"></td></tr>`;
+  $("#tDiz").innerHTML=`<tr><th>Dinheiro que entrou</th><th class="n">Valor (R$)</th></tr>`+
+    it.map((x,i)=>`<tr><td><input data-i="${i}" data-k="nome" value="${esc(x.nome)}" placeholder="Outra entrada" aria-label="Descrição da entrada ${i+1}"></td>
+      <td class="n">${i===0?`<label style="flex-direction:row;align-items:center;gap:4px;display:inline-flex;margin-right:6px" title="Usa o lucro das vendas do mês e acompanha as alterações"><input type="checkbox" id="zAuto" ${x.auto?"checked":""}>auto</label>`:""}<input data-i="${i}" data-k="valor" type="number" step="0.01" min="0" value="${x.valor||""}" ${x.auto?"disabled":""} aria-label="Valor da entrada ${i+1}" style="width:130px;text-align:right"></td></tr>`).join("")+
+    lin("parcial","Total que entrou","zEnt")+
+    lin("sub",`− Despesas do mês <a href="#" onclick="abrirMes('despesas','${mes}');return false" style="font-size:.857rem">ver</a>`,"zDesp")+
+    lin("parcial","Total − despesas","zBase")+
+    lin("sub","− Dízimo (10%)","zDiz")+
+    lin("final","Sobra depois do dízimo","zSobra");
+  $("#zLucro").innerHTML=(!rec?"Preenchido automaticamente: Oficina é o lucro das vendas do mês"+(it.some(ehAluguel)?" e Aluguel é o do último mês lançado":"")+". Pode alterar à mão. ":rec.itens.length?"":"O dízimo deste mês foi excluído. ")+
+    `<button class="btn sm sec2" id="zCopiar">Copiar valores do mês anterior</button> <button class="btn sm sec2" id="zReset">Voltar ao automático</button> <button class="btn sm del" id="zExcluir">Excluir dízimo do mês</button>`;
+  $("#zAuto").onchange=e=>{it[0].auto=e.target.checked;if(it[0].auto&&!it[0].nome)it[0].nome="Oficina";if(!it[0].auto)it[0].valor=lucroMes(mes);gravarDiz(mes,it);renderDizimo()};
   $("#zReset").onclick=()=>{delete D.dizimos[mes];salvar();renderDizimo()};
   $("#zExcluir").onclick=()=>excluirDizimo(mes);
   $("#zCopiar").onclick=()=>copiarDizimo(mes);
-  totaisDizimo(it);renderDizHist();
+  totaisDizimo(mes,it);renderDizHist();
 }
 // Copia do mês anterior só os valores que não são automáticos (ex.: Aluguel); a Oficina continua automática.
 function copiarDizimo(mes){
@@ -1099,24 +1114,26 @@ function copiarDizimo(mes){
   const copiar=dizMes(ant).filter(x=>!x.auto&&(x.nome||x.valor));
   if(!copiar.length)return alert(`Não há valores para copiar em ${MESES[+ant.slice(5)-1]}/${ant.slice(0,4)}.`);
   const atual=dizMes(mes), auto=atual.filter(x=>x.auto), outros=atual.filter(x=>!x.auto&&(x.nome||x.valor));
-  if(outros.length&&!confirm("Este mês já tem valores lançados. Substituir pelos do mês anterior?"))return;
+  if(D.dizimos[mes]&&outros.length&&!confirm("Este mês já tem valores lançados. Substituir pelos do mês anterior?"))return;
   gravarDiz(mes,[...auto,...copiar].slice(0,NDIZ));renderDizimo();
 }
 function excluirDizimo(mes){if(!confirm(`Excluir o dízimo de ${MESES[+mes.slice(5)-1]}/${mes.slice(0,4)}?`))return;D.dizimos[mes]={itens:[]};salvar();render()}
-function totaisDizimo(it){const t=it.reduce((s,x)=>s+(+x.valor||0),0);$("#zTot").textContent=brl(t);$("#zTot10").textContent=brl(t*0.1)}
+function totaisDizimo(mes,it){const c=contaDizimo(mes,it);
+  $("#zEnt").textContent=brl(c.entradas);$("#zDesp").textContent=brl(c.desp);$("#zBase").textContent=brl(c.base);$("#zDiz").textContent=brl(c.diz);$("#zSobra").textContent=brl(c.sobra)}
 $("#tDiz").addEventListener("input",e=>{
   const el=e.target;if(!el.dataset.k)return;
   const mes=$("#zMes").value, it=dizMes(mes);
   it[el.dataset.i][el.dataset.k]=el.dataset.k==="valor"?r2(el.value):el.value.trim();
-  if(el.dataset.k==="valor")$("#z10-"+el.dataset.i).textContent=brl(it[el.dataset.i].valor*0.1);
-  totaisDizimo(it);gravarDiz(mes,it);renderDizHist();
+  gravarDiz(mes,it);totaisDizimo(mes,it);renderDizHist();
 });
 function renderDizHist(){
-  const ms=mesesComDados().reverse();let ano=null,h=`<tr><th>Mês</th>${Array.from({length:NDIZ},(_,i)=>`<th class="n">Valor ${i+1}</th>`).join("")}<th class="n">Total</th><th class="n">Dízimo (10%)</th></tr>`;
-  const totAno={};ms.forEach(m=>{const t=dizMes(m).reduce((s,x)=>s+x.valor,0);totAno[m.slice(0,4)]=(totAno[m.slice(0,4)]||0)+t});
-  ms.forEach(m=>{const it=dizMes(m),t=it.reduce((s,x)=>s+x.valor,0),a=m.slice(0,4);
-    if(a!==ano){ano=a;h+=`<tr><th>${a}</th>${"<th></th>".repeat(NDIZ)}<th class="n">${brl(totAno[a])}</th><th class="n">${brl(totAno[a]*0.1)}</th></tr>`}
-    h+=`<tr style="cursor:pointer" onclick="$('#zMes').value='${m}';renderDizimo();scrollTo({top:0,behavior:'smooth'})"><td>${MESES[+m.slice(5)-1]}/${a}</td>${it.map(x=>`<td class="n">${x.valor?`<span class="muted">${esc(x.nome)}</span> ${brl(x.valor)}`:"–"}</td>`).join("")}<td class="n">${brl(t)}</td><td class="n"><b>${brl(t*0.1)}</b></td></tr>`});
+  const ms=mesesComDados().reverse(), C={}, A={};
+  ms.forEach(m=>{const c=C[m]=contaDizimo(m),t=A[m.slice(0,4)]??={entradas:0,desp:0,base:0,diz:0,sobra:0};for(const k in t)t[k]+=c[k]});
+  const cels=(c,tag)=>`<${tag} class="n">${brl(c.entradas)}</${tag}><${tag} class="n">${c.desp?brl(c.desp):"–"}</${tag}><${tag} class="n">${brl(c.base)}</${tag}><${tag} class="n"><b>${brl(c.diz)}</b></${tag}><${tag} class="n">${brl(c.sobra)}</${tag}>`;
+  let ano=null,h=`<tr><th>Mês</th><th>Entradas</th><th class="n">Total que entrou</th><th class="n">Despesas</th><th class="n">Total − despesas</th><th class="n">Dízimo (10%)</th><th class="n">Sobra</th></tr>`;
+  ms.forEach(m=>{const a=m.slice(0,4);
+    if(a!==ano){ano=a;h+=`<tr><th>${a}</th><th></th>${cels(A[a],"th")}</tr>`}
+    h+=`<tr style="cursor:pointer" onclick="$('#zMes').value='${m}';renderDizimo();scrollTo({top:0,behavior:'smooth'})"><td>${MESES[+m.slice(5)-1]}/${a}</td><td>${dizMes(m).filter(x=>x.valor).map(x=>`<span class="muted">${esc(x.nome)}</span> ${brl(x.valor)}`).join(" · ")||"–"}</td>${cels(C[m],"td")}</tr>`});
   $("#tDizHist").innerHTML=h;
 }
 $("#zMes").oninput=renderDizimo;
@@ -1153,7 +1170,7 @@ function renderResumo(){
     const auto=dizMes(m)[0].auto;
     h+=`<tr><td style="cursor:pointer" onclick="$('#rMes').value='${m}';renderResumo();scrollTo({top:0,behavior:'smooth'})">${n}/${ano}</td><td class="n">${brl(x.lucro)}</td>
       <td class="n"><a href="#" onclick="abrirMes('despesas','${m}');return false" title="Editar despesas">${x.desp?brl(x.desp):"–"}</a></td><td class="n">${brl(x.aposDesp)}</td>
-      <td class="n">${x.diz?brl(x.diz):"–"}${auto&&x.diz?' <span class="muted" title="Calculado sozinho: 10% de lucro − despesas">auto</span>':""}</td><td class="n"><b>${brl(x.liquido)}</b></td>
+      <td class="n">${x.diz?brl(x.diz):"–"}${auto&&x.diz?' <span class="muted" title="Calculado sozinho: 10% de (oficina + aluguel − despesas)">auto</span>':""}</td><td class="n"><b>${brl(x.liquido)}</b></td>
       <td><button class="btn sm sec2" onclick="abrirMes('dizimo','${m}')">Editar dízimo</button> <button class="btn sm del" onclick="excluirDizimo('${m}')" title="Excluir dízimo do mês">✕</button></td></tr>`});
   h+=`<tr><th>Total ${ano}</th><th class="n">${brl(t.lucro)}</th><th class="n">${brl(t.desp)}</th><th class="n">${brl(t.aposDesp)}</th><th class="n">${brl(t.diz)}</th><th class="n">${brl(t.liquido)}</th><th></th></tr>`;
   $("#tResumoAno").innerHTML=h;
@@ -1187,10 +1204,10 @@ function montarExcel(mes){
   XLSX.utils.book_append_sheet(wb,wC,"Caixa");
   const td=De.reduce((t,d)=>t+d.valor,0);
   XLSX.utils.book_append_sheet(wb,planilha([["Data","Categoria","Descrição","Valor"],...De.map(d=>[fmtData(d.data),d.categoria,d.descricao,d.valor]),[],["TOTAL","","",td]],[11,22,30,13],[3]),"Despesas");
-  const it=dizMes(mes).filter(x=>x.nome||x.valor), tz=it.reduce((t,x)=>t+x.valor,0);
-  XLSX.utils.book_append_sheet(wb,planilha([["Descrição","Valor","10%"],...it.map(x=>[x.nome,x.valor,r2(x.valor*0.1)]),[],["Total dos valores",tz,""],["Total do dízimo (10%)","",r2(tz*0.1)]],[24,14,14],[1,2]),"Dízimo");
+  const it=dizMes(mes).filter(x=>x.nome||x.valor), cz=contaDizimo(mes);
+  XLSX.utils.book_append_sheet(wb,planilha([["Dinheiro que entrou","Valor"],...it.map(x=>[x.nome,x.valor]),[],["Total que entrou",cz.entradas],["Despesas do mês",-cz.desp],["Total − despesas",cz.base],["Dízimo (10%)",cz.diz],["Sobra depois do dízimo",cz.sobra]],[26,14],[1]),"Dízimo");
   XLSX.utils.book_append_sheet(wb,planilha([[`Resumo ${nomeMes} ${ano}`,""],["Faturamento",s.f],["Serviço",s.s],["Peças",s.p],["Taxas de cartão",s.t],["Lucro das vendas",s.l],
-    ["Despesas",td],["Lucro final",s.l-td],["Qtd. vendas",V.length],["Ticket médio",V.length?s.f/V.length:0],["Margem",s.f?s.l/s.f:0],["Dízimo (10%)",r2(tz*0.1)],[],["Gerado pelo Painel da Oficina em "+new Date().toLocaleString("pt-BR"),""]],
+    ["Despesas",td],["Lucro final",s.l-td],["Qtd. vendas",V.length],["Ticket médio",V.length?s.f/V.length:0],["Margem",s.f?s.l/s.f:0],["Dízimo (10%)",cz.diz],[],["Gerado pelo Painel da Oficina em "+new Date().toLocaleString("pt-BR"),""]],
     [28,16],[]),"Resumo");
   const wR=wb.Sheets.Resumo;for(let i=1;i<=11;i++){const c=wR[XLSX.utils.encode_cell({r:i,c:1})];if(c)c.z=i===8?"0":i===10?"0.0%":'"R$" #,##0.00'}
   return {wb,nome:`${+m} - Mecanica Painel - ${nomeMes}.xlsx`,ano,n:V.length};

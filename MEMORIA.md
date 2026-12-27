@@ -83,7 +83,7 @@ O painel tem duas "fontes" com a mesma interface (`ler()`, `versao()`, `gravar(j
 - **Lucro da venda = cobrado + descPecas − pecas − taxa** (= serviço + margem + cobrado a mais − taxa). Explicado no botão "i" da tela de venda.
   Planilhas de mar–set/2026 usavam fórmula errada (ignoravam o cobrado a mais); foram corrigidas. Lucros de fev e abr/2022 foram digitados à mão e **não** devem ser recalculados.
 - **Lucro final do mês** = soma dos lucros − despesas. Despesas por mês só existem de mar/2026 em diante.
-- **Dízimo**: até 4 valores por mês, dízimo = 10% da soma. Mês sem registro = automático: 1º valor "Oficina" = lucro − despesas do mês (`auto: true` acompanha mudanças). Excluir grava `itens: []`. "Copiar valores do mês anterior" copia só os itens não automáticos (ex.: Aluguel) e mantém a Oficina automática.
+- **Dízimo** (desde 1.11.0): entradas do mês (até 4: Oficina, Aluguel, outras) − despesas do mês = base; **dízimo = 10% da base** (0 se a base for negativa). Tudo passa por `contaDizimo(mes)`. Item "Oficina" com `auto: true` = lucro das vendas, **sem** descontar despesas (elas são descontadas uma vez só, no total). Mês sem registro = automático: Oficina + Aluguel do último mês lançado (`aluguelAnterior`), só gravado quando algo é alterado. Excluir grava `itens: []`. "Copiar valores do mês anterior" copia só os itens não automáticos.
 - **Resumo**: lucro oficina − despesas − dízimo = lucro líquido.
 - Nomes de clientes: primeira letra de cada palavra maiúscula (`nomeProprio`), exceto "da, de, do, das, dos, e".
 
@@ -145,3 +145,4 @@ Para testar a sincronização, usar dados inventados e trocar o `fetch` da pági
 | 1.9.6 | 2026-11-05 | Vendas: mais espaço entre pagamento, "Como o lucro é calculado" e Salvar/Limpar |
 | 1.9.7 | 2026-11-05 | "🎤 Falar venda" discreto ao lado do título; o campo de texto e o Preencher só aparecem depois de tocar nele e somem ao salvar ou limpar |
 | 1.10.0 | 2026-12-16 | Salva primeiro no aparelho e envia ao Google Drive depois: abre e lança sem login ou sem internet, mostra quantas alterações faltam enviar e junta com o que foi feito em outro aparelho em vez de pedir para refazer. Config: "Trocar o arquivo de dados…". Backup do anterior: `Mecanica/Backup painel/painel-1.9.7.html` |
+| 1.11.0 | 2026-12-27 | Dízimo: mostra as entradas (Oficina + Aluguel), desconta as despesas do mês, calcula os 10% e mostra a sobra; Aluguel já vem preenchido com o do último mês e pode ser alterado; histórico e Excel no mesmo formato. Dízimo dos meses anteriores não mudou |
