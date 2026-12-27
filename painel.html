@@ -269,7 +269,7 @@ table tr:nth-child(even) td{background:#f8fafc}
     <h2>💸 Lançar despesa</h2>
     <form class="f" id="fDesp" autocomplete="off">
       <input type="hidden" name="id">
-      <label>Data<input name="data" type="date" required></label>
+      <label>Mês<input name="data" type="month" required></label>
       <label>Categoria<select name="categoria" id="selCat"></select></label>
       <label>Descrição<input name="descricao"></label>
       <label>Valor (R$)<input name="valor" type="number" step="0.01" min="0" required></label>
@@ -386,7 +386,7 @@ const hoje=()=>new Date().toLocaleDateString("sv-SE");
 const fmtData=d=>d?d.split("-").reverse().join("/"):"";
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.11.1";
+const VERSAO="1.12.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -532,7 +532,7 @@ function juntar(b,m,o){
       for(const id of new Set([...O.keys(),...M.keys()])){
         const [v,c]=escolher(B.get(id),M.get(id),O.get(id));
         if(v)r[k].push(v);
-        if(c)conflitos.push(k==="vendas"?`venda de ${v.cliente} em ${fmtData(v.data)}`:`despesa ${v.descricao||v.categoria} em ${fmtData(v.data)}`);
+        if(c)conflitos.push(k==="vendas"?`venda de ${v.cliente} em ${fmtData(v.data)}`:`despesa ${v.descricao||v.categoria} de ${fmtMes(v.data)}`);
       }
       if(k==="vendas")r[k].sort((x,y)=>x.data.localeCompare(y.data));
     }else if(MAPAS.includes(k)){
@@ -889,13 +889,16 @@ window.apagar=(col,id)=>{if(!confirm("Apagar este lançamento?"))return;D[col]=D
 $("#vMes").oninput=renderVendas;$("#vBusca").oninput=renderVendas;
 
 /* ---------- despesas ---------- */
+// Despesa vale para o mês inteiro: a tela mostra só mês/ano e o arquivo guarda o dia 1 (AAAA-MM-01).
 const fD=$("#fDesp");
+const fmtMes=d=>d?`${MESES[+d.slice(5,7)-1]}/${d.slice(0,4)}`:"";
+function limparDesp(mes=hoje().slice(0,7)){fD.reset();fD.id.value="";fD.data.value=mes}
 fD.onsubmit=e=>{e.preventDefault();
-  const d={id:fD.id.value||novoId("d"),data:fD.data.value,categoria:fD.categoria.value,descricao:fD.descricao.value.trim(),valor:r2(fD.valor.value)};
+  const d={id:fD.id.value||novoId("d"),data:fD.data.value+"-01",categoria:fD.categoria.value,descricao:fD.descricao.value.trim(),valor:r2(fD.valor.value)};
   const i=D.despesas.findIndex(x=>x.id===d.id);i>=0?D.despesas[i]=d:D.despesas.push(d);
-  $("#dMes").value=d.data.slice(0,7);salvar();fD.reset();fD.id.value="";fD.data.value=hoje();renderDesp();
+  $("#dMes").value=d.data.slice(0,7);salvar();limparDesp(d.data.slice(0,7));renderDesp(); // fica no mesmo mês para lançar a próxima
 };
-$("#dCancelar").onclick=()=>{fD.reset();fD.id.value="";fD.data.value=hoje()};
+$("#dCancelar").onclick=()=>limparDesp();
 $("#dCopiar").onclick=()=>{
   const mes=$("#dMes").value;const [y,m]=mes.split("-").map(Number);const ant=new Date(y,m-2,1).toLocaleDateString("sv-SE").slice(0,7);
   const fixas=D.despesas.filter(d=>d.data.startsWith(ant)&&["MEI","INSS","Combustível"].includes(d.categoria));
@@ -903,12 +906,12 @@ $("#dCopiar").onclick=()=>{
   if(D.despesas.some(d=>d.data.startsWith(mes)&&["MEI","INSS","Combustível"].includes(d.categoria))&&!confirm("Este mês já tem despesas fixas. Copiar mesmo assim?"))return;
   fixas.forEach(d=>D.despesas.push({...d,id:novoId("d"),data:mes+"-01"}));salvar();renderDesp();
 };
-window.editarDesp=id=>{const d=D.despesas.find(x=>x.id===id);for(const k in d)if(fD[k])fD[k].value=d[k];window.scrollTo({top:0,behavior:"smooth"})};
+window.editarDesp=id=>{const d=D.despesas.find(x=>x.id===id);for(const k in d)if(fD[k])fD[k].value=k==="data"?d[k].slice(0,7):d[k];window.scrollTo({top:0,behavior:"smooth"})};
 function renderDesp(){
   const mes=$("#dMes").value, L=D.despesas.filter(d=>d.data.startsWith(mes));
   const tot=L.reduce((s,d)=>s+d.valor,0);
-  $("#tDesp").innerHTML=`<tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="n">Valor</th><th></th></tr>`+
-    L.map(d=>`<tr><td>${fmtData(d.data)}</td><td>${esc(d.categoria)}</td><td>${esc(d.descricao)}</td><td class="n">${brl(d.valor)}</td><td><button class="btn sm sec2" onclick="editarDesp('${d.id}')">Editar</button> <button class="btn sm del" onclick="apagar('despesas','${d.id}')">✕</button></td></tr>`).join("")+
+  $("#tDesp").innerHTML=`<tr><th>Mês</th><th>Categoria</th><th>Descrição</th><th class="n">Valor</th><th></th></tr>`+
+    L.map(d=>`<tr><td>${fmtMes(d.data)}</td><td>${esc(d.categoria)}</td><td>${esc(d.descricao)}</td><td class="n">${brl(d.valor)}</td><td><button class="btn sm sec2" onclick="editarDesp('${d.id}')">Editar</button> <button class="btn sm del" onclick="apagar('despesas','${d.id}')">✕</button></td></tr>`).join("")+
     `<tr><th colspan="3">Total do mês</th><th class="n">${brl(tot)}</th><th></th></tr>`;
 }
 $("#dMes").oninput=renderDesp;
@@ -1202,7 +1205,7 @@ function montarExcel(mes){
   for(let i=2;i<2+V.length;i++){const r=XLSX.utils.encode_cell({r:i,c:1});if(wC[r])wC[r].z="dd/mm/yyyy"}
   XLSX.utils.book_append_sheet(wb,wC,"Caixa");
   const td=De.reduce((t,d)=>t+d.valor,0);
-  XLSX.utils.book_append_sheet(wb,planilha([["Data","Categoria","Descrição","Valor"],...De.map(d=>[fmtData(d.data),d.categoria,d.descricao,d.valor]),[],["TOTAL","","",td]],[11,22,30,13],[3]),"Despesas");
+  XLSX.utils.book_append_sheet(wb,planilha([["Mês","Categoria","Descrição","Valor"],...De.map(d=>[fmtMes(d.data),d.categoria,d.descricao,d.valor]),[],["TOTAL","","",td]],[11,22,30,13],[3]),"Despesas");
   const it=dizMes(mes).filter(x=>x.nome||x.valor), cz=contaDizimo(mes);
   XLSX.utils.book_append_sheet(wb,planilha([["Dinheiro que entrou","Valor"],...it.map(x=>[x.nome,x.valor]),[],["Total que entrou",cz.entradas],["Despesas do mês",-cz.desp],["Total − despesas",cz.base],["Dízimo a dar (10%)",cz.diz]],[26,14],[1]),"Dízimo");
   XLSX.utils.book_append_sheet(wb,planilha([[`Resumo ${nomeMes} ${ano}`,""],["Faturamento",s.f],["Serviço",s.s],["Peças",s.p],["Taxas de cartão",s.t],["Lucro das vendas",s.l],
@@ -1267,7 +1270,7 @@ function renderConfig(){
 function baixar(nome,conteudo,tipo){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([conteudo],{type:tipo}));a.download=nome;a.click()}
 const csv=(L,cols)=>"﻿"+cols.join(";")+"\n"+L.map(x=>cols.map(c=>typeof x[c]==="number"?String(x[c]).replace(".",","):`"${String(x[c]??"").replace(/"/g,'""')}"`).join(";")).join("\n");
 $("#xVendas").onclick=()=>baixar("vendas.csv",csv(D.vendas,["data","cliente","pecas","descPecas","servico","cobrado","metodo","taxa","lucro","obs"]),"text/csv");
-$("#xDesp").onclick=()=>baixar("despesas.csv",csv(D.despesas,["data","categoria","descricao","valor"]),"text/csv");
+$("#xDesp").onclick=()=>baixar("despesas.csv",csv(D.despesas.map(d=>({...d,mes:d.data.slice(0,7)})),["mes","categoria","descricao","valor"]),"text/csv");
 $("#xJson").onclick=()=>baixar("dados-"+hoje()+".json",JSON.stringify(D,null,1),"application/json");
 
 /* ---------- início ---------- */
@@ -1279,7 +1282,7 @@ function iniciar(){
   const mesAtual=hoje().slice(0,7);
   D.dizimos??={};
   $("#vMes").value=mesAtual;$("#dMes").value=mesAtual;$("#zMes").value=mesAtual;$("#rMes").value=mesAtual;
-  fD.data.value=hoje();
+  limparDesp();
   limparVenda();render();
 }
 function render(){
