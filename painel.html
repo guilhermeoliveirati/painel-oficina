@@ -6,8 +6,8 @@
 <title>Painel da Oficina</title>
 <meta name="theme-color" content="#f3f5f8">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="icon" href="icone.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-192.png?v=2">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
@@ -405,7 +405,7 @@ const hoje=()=>new Date().toLocaleDateString("sv-SE");
 const fmtData=d=>d?d.split("-").reverse().join("/"):"";
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.13.0";
+const VERSAO="1.13.1";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -987,7 +987,9 @@ $("#vBusca").oninput=renderVendas;
 
 /* ---------- despesas ---------- */
 // Despesa vale para o mês inteiro: a tela mostra só mês/ano e o arquivo guarda o dia 1 (AAAA-MM-01).
-const fD=$("#fDesp"), FIXAS=["MEI","INSS","Combustível"], MES_1A_DESP="2026-03"; // antes disso as planilhas não tinham despesas
+const fD=$("#fDesp"), MES_1A_DESP="2026-03"; // antes disso as planilhas não tinham despesas
+// Despesas de todo mês. O INSS só até outubro/2026; de novembro em diante é categoria comum.
+const fixasDe=m=>m<"2026-11"?["MEI","INSS","Combustível"]:["MEI","Combustível"];
 const despDoMes=m=>D.despesas.filter(d=>d.data.startsWith(m));
 function limparDesp(mes=MES){fD.reset();fD.id.value="";fD.data.value=mes;$("#dFormTit").textContent="Nova despesa"}
 function abrirDesp(cat){limparDesp();if(cat)fD.categoria.value=cat;$("#dFormCard").hidden=false;$("#dFormCard").scrollIntoView({block:"nearest"});fD.valor.focus()}
@@ -1006,7 +1008,7 @@ function ultimaFixa(cat,m){
   const ms=D.despesas.filter(d=>d.categoria===cat&&d.data.slice(0,7)<m).map(d=>d.data.slice(0,7)).sort(), u=ms.at(-1);
   return u?{mes:u,valor:r2(despDoMes(u).filter(d=>d.categoria===cat).reduce((s,d)=>s+d.valor,0))}:null;
 }
-const fixasFaltando=m=>m<MES_1A_DESP||m>hoje().slice(0,7)?[]:FIXAS.filter(c=>!despDoMes(m).some(d=>d.categoria===c));
+const fixasFaltando=m=>m<MES_1A_DESP||m>hoje().slice(0,7)?[]:fixasDe(m).filter(c=>!despDoMes(m).some(d=>d.categoria===c));
 const juntarNomes=L=>L.length>1?L.slice(0,-1).join(", ")+" e "+L.at(-1):L[0]||"";
 window.lancarFixas=cats=>{
   const novas=cats.map(c=>({c,u:ultimaFixa(c,MES)})).filter(x=>x.u).map(x=>({id:novoId("d"),data:MES+"-01",categoria:x.c,descricao:"",valor:x.u.valor}));
@@ -1014,16 +1016,16 @@ window.lancarFixas=cats=>{
   D.despesas.push(...novas);salvar();render();
   toast(`${juntarNomes(novas.map(d=>d.categoria))} de ${fmtMes(MES)}: ${brl(novas.reduce((s,d)=>s+d.valor,0))}`,()=>{const ids=novas.map(d=>d.id);D.despesas=D.despesas.filter(d=>!ids.includes(d.id))});
 };
-// Faixa amarela no Início e no Fechamento. MEI e INSS têm valor fixo: dá para lançar daqui. Combustível varia: vai para Despesas.
+// Faixa amarela no Início e no Fechamento. MEI tem valor fixo: dá para lançar daqui. Combustível varia: vai para Despesas.
 function avisoFaltam(alvo){
   const f=fixasFaltando(MES), box=$(alvo);box.hidden=!f.length;if(!f.length)return;
   const direto=f.every(c=>c!=="Combustível"&&ultimaFixa(c,MES));
   const u=f.map(c=>[c,ultimaFixa(c,MES)]).filter(([,x])=>x).map(([c,x])=>`${c} ${brl(x.valor)} em ${MESES[+x.mes.slice(5)-1].toLowerCase()}`).join(" · ");
   box.innerHTML=`${IC.al}<div><div class="b">${nomeMes(MES)} está sem ${juntarNomes(f)}</div><div style="font-size:.93rem">${alvo==="#fFalta"?"O dízimo ainda vai mudar quando você lançar. ":""}${u?"Último valor: "+u:""}</div></div>`+
-    (direto?`<button class="btn claro sm" onclick='lancarFixas(${JSON.stringify(f)})'>${f.length>1?"Lançar os dois":"Lançar "+f[0]}</button>`:`<button class="btn claro sm" onclick="irPara('despesas')">Ver despesas</button>`);
+    (direto?`<button class="btn claro sm" onclick='lancarFixas(${JSON.stringify(f)})'>Lançar ${f[0]}</button>`:`<button class="btn claro sm" onclick="irPara('despesas')">Ver despesas</button>`);
 }
 function renderDesp(){
-  const L=despDoMes(MES), soma=X=>X.reduce((s,d)=>s+d.valor,0), falta=fixasFaltando(MES);
+  const L=despDoMes(MES), soma=X=>X.reduce((s,d)=>s+d.valor,0), falta=fixasFaltando(MES), FIXAS=fixasDe(MES);
   $("#dTotTit").textContent=`Total de ${nomeMes(MES).toLowerCase()} de ${MES.slice(0,4)}`;$("#dTotal").textContent=brl(soma(L));
   $("#dFaltam").innerHTML=falta.length?`<b style="color:var(--warn)">${falta.length>1?"faltam":"falta"} ${falta.length} de ${FIXAS.length}</b>`:L.length?"tudo lançado":"";
   const acoes=d=>`<div class="row"><span class="cresce muted">${d.descricao?esc(d.descricao)+" · ":""}${brl(d.valor)}</span><button class="btn sm sec2" onclick="editarDesp('${d.id}')">Editar</button><button class="btn sm del" onclick="apagar('despesas','${d.id}')">Apagar</button></div>`;

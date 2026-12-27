@@ -103,7 +103,7 @@ O painel tem duas "fontes" com a mesma interface (`ler()`, `versao()`, `gravar(j
 
 - **Início** (`geral`): mês atual, aviso de despesas fixas faltando, atalhos, faturamento por mês, últimas vendas e "Análise do ano" (gráficos e tabelas, desenhados só quando aberta: `renderAnalise`).
 - **Vendas**: formulário com lucro sempre à vista, voz/Gemini, lista do mês, Excel do mês.
-- **Despesas**: fixas (`FIXAS`: MEI, INSS, Combustível) com lançamento em um toque pelo último valor, outras, total por mês.
+- **Despesas**: fixas (`fixasDe(mês)`: MEI e Combustível; o INSS só até out/2026, a pedido) com lançamento em um toque pelo último valor, outras, total por mês.
 - **Fechamento**: junta os antigos Dízimo e Resumo. Conta do mês, dízimo (com "Marcar como dado") e o que fica.
 - **Clientes**: busca/histórico, "vale chamar de volta" com WhatsApp, melhores clientes. · **Config**.
 
@@ -156,3 +156,4 @@ Para testar a sincronização, usar dados inventados e trocar o `fetch` da pági
 | 1.11.1 | 2026-12-27 | Dízimo: sai a linha/coluna "Sobra" (o lucro líquido fica só no Resumo); "Dízimo a dar (10%)" em destaque no fim e logo depois do mês no histórico |
 | 1.12.0 | 2026-12-27 | Despesas: só mês e ano no lançamento, na lista, no Excel e no CSV; depois de salvar, o formulário continua no mesmo mês |
 | 1.13.0 | 2026-12-27 | Novo visual em todas as telas e menu de 5 itens; mês único no topo; aviso e lançamento rápido de MEI/INSS/combustível; Fechamento junta Dízimo e Resumo, soma o aluguel e marca o dízimo como dado; telefones e WhatsApp em Clientes; Desfazer ao apagar; corrige botões empilhados e mês cortado com letra Maior |
+| 1.13.1 | 2026-12-27 | A partir de novembro/2026 o INSS deixa de ser despesa fixa: sai do aviso e da lista de todo mês e continua como categoria em Nova despesa; logo nova (carro). Ao trocar a logo de novo, aumentar o `?v=` dos ícones no manifest e no painel.html |
